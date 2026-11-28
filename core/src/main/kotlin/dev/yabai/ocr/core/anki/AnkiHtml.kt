@@ -11,7 +11,10 @@ import dev.yabai.ocr.core.dict.Furigana
  */
 object AnkiHtml {
 
-    /** A furigana reading with its tag, so the plain text can drop the reading with it. */
+    /**
+     * A furigana reading with its tag, so the plain text can drop the reading with it. The reading
+     * may carry a nested tag, which is what `DOT_MATCHES_ALL` lets it span.
+     */
     private val RT_TAG = Regex("<rt[^>]*>.*?</rt>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
 
     /** `& < > "`, in the order that keeps an escape from escaping another. */
@@ -95,9 +98,9 @@ object AnkiHtml {
     /**
      * Removes tags and turns the entity escapes back into characters.
      *
-     * The reading of a `<rt>` goes away with its tag: a plain text that keeps it writes the word
-     * twice into itself (`食たべました`), which is unreadable in a note field — the reading is its
-     * own field on the card.
+     * The reading of a `<rt>` goes away with it: a plain text that keeps it writes the word twice
+     * into itself (`食たべました`), which is unreadable in a note field, and the reading has its own
+     * field on the card.
      */
     private fun strip(html: String): String {
         var text = html

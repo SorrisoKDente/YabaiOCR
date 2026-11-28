@@ -10127,7 +10127,7 @@ credencial de Anki, não pede conta: essa é a parte que torna a integração ba
 | A5 | `[x]` | **Botões no painel do celular**: por palavra e da frase, com aviso no próprio painel e «Desfazer» | fácil |
 | A6 | `[x]` | **Botões no desktop**: janela de resultado, dicionário rápido e cartão do hover | fácil |
 | A7 | `[x]` | **Ajustes nos dois lados** (ativar, baralho, tipo de nota, endereço, etiquetas) e strings pt-BR/en | fácil |
-| A8 | `[~]` | **Fallback sem Anki**: TSV importável no desktop, `ACTION_SEND` de texto no Android | fácil |
+| A8 | `[x]` | **Fallback sem Anki**: TSV importável no desktop, `ACTION_SEND` de texto no Android | fácil |
 | A9 | `[ ]` | **Testes, prova de mutação e E2E** com Anki e AnkiDroid de verdade | médio |
 | A10 | `[ ]` | **Documentação**: README (×2), ARCHITECTURE (×2), AGENTS | fácil |
 
@@ -10149,14 +10149,15 @@ provider direto (`com.ichi2.anki.flashcards`), confere instalação e permissão
 nota, casa os campos por nome, recusa duplicata pelo primeiro campo, move os cartões para o baralho
 e apaga para o «Desfazer»; a permissão e o `<queries>` estão no manifesto. A5 fechou os botões do
 celular: palavra e frase chamam o mesmo caminho (fila → provider), com aviso no painel e «Desfazer»,
-e a permissão é pedida uma vez na tela principal. A8 está em `[~]`: o TSV do desktop e a partilha de texto do Android estão escritos e cobertos por
-testes, mas o «Pronto quando» do item — uma importação real no Anki com contagem de notas — não foi
-feito. A9 não fecha sem E2E com Anki e AnkiDroid de verdade, e nesta máquina não há nenhum dos dois; o
-que existe é teste de unidade, medido em 28/11/2026 (19 no `:core`, 25 no `:desktop` e 49 no `:app`
-em Robolectric) e sete provas de mutação: rubi montado sobre a forma do dicionário, remoção da fila antes
-da confirmação, fila sem a chave de dedupe, duplicata guardada em vez de resolvida, queda para o
-`/api/v1` desligada, qualquer recusa do add-on tratada como duplicata e qualquer recusa tratada como
-resolvida.
+e a permissão é pedida uma vez na tela principal. A8 fechou em 28/11/2026: o TSV escrito pelo código
+de produção foi importado no Anki e a coleção passou de 0 para **1 nota**, com os cinco campos e o
+HTML do `<b>` intactos (detalhes na seção do A8). A9 não fecha sem E2E com Anki e AnkiDroid de
+verdade; os dois caminhos diretos já correram aqui (AnkiConnect e AnkiDroid num emulador), e o que
+falta é a lista de mutações da seção A9. Hoje o que existe é teste de unidade, medido em 28/11/2026
+(19 no `:core`, 26 no `:desktop` e 49 no `:app` em Robolectric) e sete provas de mutação: rubi
+montado sobre a forma do dicionário, remoção da fila antes da confirmação, fila sem a chave de
+dedupe, duplicata guardada em vez de resolvida, queda para o `/api/v1` desligada, qualquer recusa do
+add-on tratada como duplicata e qualquer recusa tratada como resolvida.
 
 ### A1 — Modelo do cartão no `:core`
 
@@ -10449,8 +10450,9 @@ aberto não é a contagem: são as mutações acima e o E2E num aparelho com Ank
 
 ### A8 — Fallback sem Anki
 
-**Código escrito (28/11/2026), E2E não feito.** Quando o caminho direto não está disponível, o cartão
-sai na mesma, por um caminho que não depende do Anki nem do provider.
+**Código e E2E (28/11/2026).** Quando o caminho direto não está disponível, o cartão sai na mesma,
+por um caminho que não depende do Anki nem do provider. A importação real foi feita: a linha escrita
+pelo código de produção entrou no Anki como **1 nota** — o «Pronto quando» do item.
 
 - **Desktop**: `core/anki/AnkiTsv.kt` escreve o cartão como uma linha TSV com as cinco colunas na
   ordem do tipo de nota (`Palavra`, `Leitura`, `Significado`, `Frase`, `Fonte`) e o HTML intacto, para
@@ -10514,12 +10516,17 @@ AnkiDroid a responder, não a fila; um cartão de 走る entrou e o «Desfazer»
 do AnkiDroid», com a contagem do AnkiDroid de volta a 1. O baralho de teste foi apagado no fim («A
 coleção está vazia», «1 ficha apagada de Yabai»).
 
-**Continua por fazer o «Pronto quando»**: importar um `yabai-anki.txt` no Anki — o import é um gesto
-na interface, que o AnkiConnect não expõe — e contar as notas na coleção. A linha é escrita pelo
-código de produção em `desktop/build/anki-e2e/yabai-anki.txt` (o terceiro teste do
-`AnkiConnectLiveTest`). Falta também ver a cópia num aparelho sem nenhum app que aceite
-`text/plain`. Por isso A8 fica em `[~]`: o código, os testes, o AnkiConnect e o AnkiDroid foram
-provados, a importação do `.txt` não.
+**Importação real (o «Pronto quando»).** O terceiro teste do `AnkiConnectLiveTest` escreve a linha
+com o código de produção em `desktop/build/anki-e2e/yabai-anki.txt` — uma linha, cinco colunas:
+`やばい検証語	やばいけんしょうご	…	<b>やばい検証語</b>	E2E`. O ficheiro foi importado no Anki (Tab
+como separador, «Permitir HTML nos campos», baralho `Yabai`) e a coleção passou de 0 para **1 nota**
+(`findNotes` → `[1795900949052]`, uma só nota no baralho `Yabai`). A `notesInfo` mostrou o tipo
+`Yabai` com `Palavra`/`Leitura`/`Significado`/`Frase`/`Fonte` na ordem certa e o `<b>` do campo
+`Frase` preservado. **Limite:** as etiquetas (`yabai-e2e` no cartão de teste) não chegam — o TSV tem
+cinco colunas e nenhuma é de etiquetas; quem importa põe as etiquetas no diálogo ou depois. A nota
+de teste e o baralho ficaram vazios no fim (`deleteNotes`, `findNotes` → `[]`).
+
+**Falta ainda** ver a cópia num aparelho sem nenhum app que aceite `text/plain`.
 
 ### A9 — Testes, mutação e E2E
 

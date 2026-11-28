@@ -76,12 +76,11 @@ A suíte desktop tem **666 testes** (657 executados + 9 pulados nesta máquina; 
 medidos nesta máquina Windows em 28/11/2026, com o SDK presente. Não copie números daqui para outro
 sítio sem os medir.
 
-O A8 (28/11/2026) tem código e testes para o fallback — TSV no desktop, partilha de texto no
-Android —, mas continua em `[~]`: o «Pronto quando» do item, que é uma importação real de um
-`yabai-anki.txt` no Anki com contagem de notas, não foi feito. Os dois caminhos diretos já foram
-exercitados aqui: o `AnkiConnectLiveTest` com `-Plive=1` contra o Anki com AnkiConnect, e o painel do
-app num emulador com AnkiDroid. Falta importar `desktop/build/anki-e2e/yabai-anki.txt`, que o
-próprio teste escreve; não marque A8 como verificado sem essa contagem.
+O A8 fechou em 28/11/2026: os dois caminhos diretos correram aqui (o `AnkiConnectLiveTest` com
+`-Plive=1` contra o Anki com AnkiConnect, e o painel do app num emulador com AnkiDroid) e a
+importação real foi feita — o `yabai-anki.txt` que o terceiro teste do `AnkiConnectLiveTest` escreve
+em `desktop/build/anki-e2e/` entrou no Anki como 1 nota, com os cinco campos e o HTML intactos. O TSV
+não leva etiquetas (não há coluna para elas).
 
 ## Teste de regressão e prova de mutação
 
