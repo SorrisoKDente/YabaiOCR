@@ -146,6 +146,7 @@
     <string name="anki_reason_fields">o tipo de nota não tem os campos do Yabai</string>
     <string name="anki_reason_insert">o AnkiDroid recusou o cartão</string>
     <string name="anki_reason_delete">o AnkiDroid não removeu o cartão</string>
+    <string name="anki_reason_not_saved">não foi possível guardar o cartão na fila</string>
     <string name="anki_undo">Desfazer</string>
     <string name="anki_undo_description">Remover o cartão do AnkiDroid</string>
     <string name="anki_undone">Cartão removido do AnkiDroid</string>

@@ -21,8 +21,8 @@ data class AnkiDroidNotice(val text: String, val undo: (() -> Unit)? = null)
  * Sends a card now and, when it cannot, keeps it for later.
  *
  * The queue is written **before** the attempt, so closing the app while AnkiDroid answers does not
- * lose the card; it is removed only after the provider confirmed it. The two operations are injected
- * so the delivery rules — dedupe, queue, retry, undo — are tested without AnkiDroid.
+ * lose the card; it is removed only after the provider confirmed it. The provider calls are
+ * injected, so the delivery rules — dedupe, queue, retry, undo — are tested without AnkiDroid.
  */
 class AnkiDroidSender(
     private val queue: AnkiQueue,
@@ -42,41 +42,47 @@ class AnkiDroidSender(
         model: String = AnkiDroidGateway.DEFAULT_MODEL,
     ): AnkiDroidOutcome {
         val queued = queue.enqueue(deck, model, note)
-        return try {
-            val result = deliver(queued.note, deck, model)
-            queue.remove(queued.id)
-            if (result.duplicate) AnkiDroidOutcome.Duplicate
-            else AnkiDroidOutcome.Added(result.noteId)
+        // A card that did not reach the file is not kept anywhere: sending it anyway and then
+        // telling the user it is saved would promise something the queue cannot keep.
+        if (!queued.written) return AnkiDroidOutcome.Failed(AnkiDroidFailure.NOT_SAVED)
+        val card = queued.card
+        val result = try {
+            deliver(card.note, deck, model)
         } catch (e: AnkiDroidException) {
             // A missing field is a note type the user has to fix; retrying it unchanged would fail
             // forever. Everything else is kept, because the provider may be available next time.
             if (e.failure == AnkiDroidFailure.MISSING_FIELD) {
-                queue.remove(queued.id)
-                AnkiDroidOutcome.Failed(e.failure)
-            } else {
-                queue.markFailed(queued.id, e.message.orEmpty())
-                AnkiDroidOutcome.Queued(e.failure)
+                queue.remove(card.id)
+                return AnkiDroidOutcome.Failed(e.failure)
             }
+            queue.markFailed(card.id, e.message.orEmpty())
+            return AnkiDroidOutcome.Queued(e.failure)
         } catch (e: Exception) {
-            queue.markFailed(queued.id, e.message.orEmpty())
-            AnkiDroidOutcome.Queued(AnkiDroidFailure.INSERT_FAILED)
+            queue.markFailed(card.id, e.message.orEmpty())
+            return AnkiDroidOutcome.Queued(AnkiDroidFailure.INSERT_FAILED)
         }
+        // The card is in AnkiDroid: rewriting the queue cannot un-add it, so it must not turn the
+        // result into «guardado», and `remove` reports a failed rewrite instead of throwing. A card
+        // left behind costs a duplicate on the next retry, which the provider reports and the queue
+        // then drops.
+        queue.remove(card.id)
+        return if (result.duplicate) AnkiDroidOutcome.Duplicate else AnkiDroidOutcome.Added(result.noteId)
     }
 
     /** Sends everything that is waiting; returns how many cards arrived. */
     fun retryQueued(): Int = queue.pending().count { entry ->
-        try {
-            val result = deliver(entry.note, entry.deck, entry.model)
-            queue.remove(entry.id)
-            !result.duplicate
+        val result = try {
+            deliver(entry.note, entry.deck, entry.model)
         } catch (e: AnkiDroidException) {
             if (e.failure == AnkiDroidFailure.MISSING_FIELD) queue.remove(entry.id)
             else queue.markFailed(entry.id, e.message.orEmpty())
-            false
+            return@count false
         } catch (e: Exception) {
             queue.markFailed(entry.id, e.message.orEmpty())
-            false
+            return@count false
         }
+        queue.remove(entry.id)
+        !result.duplicate
     }
 
     /** The «Desfazer» of a card that went to AnkiDroid; false when the provider refused. */
@@ -126,5 +132,6 @@ private fun reason(context: Context, failure: AnkiDroidFailure): String = contex
         AnkiDroidFailure.MISSING_FIELD -> R.string.anki_reason_fields
         AnkiDroidFailure.INSERT_FAILED -> R.string.anki_reason_insert
         AnkiDroidFailure.DELETE_FAILED -> R.string.anki_reason_delete
+        AnkiDroidFailure.NOT_SAVED -> R.string.anki_reason_not_saved
     },
 )

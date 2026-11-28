@@ -14,10 +14,12 @@ import org.junit.rules.TemporaryFolder
 /**
  * The rules around the AnkiDroid provider, without a provider.
  *
- * The client is two lambdas, so the test can make the send fail, refuse a duplicate or succeed
- * without AnkiDroid. What it holds down is the queue's policy: written before the attempt, removed
- * after confirmation, kept with a reason when the provider is unavailable, and dropped when the
- * note type cannot fit the card.
+ * The provider is a lambda, so the send can fail, refuse a duplicate or succeed without AnkiDroid.
+ * The queue is a real file in a temporary folder: a card that cannot be written there is a real disk
+ * failure (its folder is a regular file), not an injected one. What it holds down is the queue's
+ * policy: written before the attempt, removed after confirmation, kept with a reason when the
+ * provider is unavailable, dropped when the note type cannot fit the card, and never called
+ * «guardado» when the line did not reach the file.
  */
 class AnkiDroidSenderTest {
 
@@ -25,6 +27,13 @@ class AnkiDroidSenderTest {
     val temporary = TemporaryFolder()
 
     private fun newQueue(): AnkiQueue = AnkiQueue(File(temporary.root, "anki-queue.jsonl"))
+
+    /** A queue whose folder cannot exist, because the "folder" is a regular file. */
+    private fun unwritableQueue(): AnkiQueue {
+        val blocked = File(temporary.root, "not-a-directory")
+        assertTrue("the blocking file was not created", blocked.createNewFile())
+        return AnkiQueue(File(blocked, "anki-queue.jsonl"))
+    }
 
     private val note = AnkiNote(mapOf(AnkiFields.WORD to "食べる"))
 
@@ -42,6 +51,31 @@ class AnkiDroidSenderTest {
         assertTrue("the card was not reported as added", outcome is AnkiDroidOutcome.Added)
         assertEquals(42L, (outcome as AnkiDroidOutcome.Added).noteId)
         assertTrue("the sent card stayed in the queue", queue.pending().isEmpty())
+    }
+
+    @Test
+    fun `a card the queue cannot keep is not called saved and is not sent`() {
+        var delivered = false
+        val queue = unwritableQueue()
+        val sender = AnkiDroidSender(
+            queue,
+            { _, _, _ ->
+                delivered = true
+                AnkiDroidSendResult(noteId = 42, duplicate = false)
+            },
+            {},
+        )
+
+        val outcome = sender.send(note)
+
+        assertTrue("the card was reported as added or saved", outcome is AnkiDroidOutcome.Failed)
+        assertEquals(
+            "the failure does not say the card could not be kept",
+            AnkiDroidFailure.NOT_SAVED,
+            (outcome as AnkiDroidOutcome.Failed).failure,
+        )
+        assertFalse("the card was sent without a line in the queue", delivered)
+        assertTrue(queue.pending().isEmpty())
     }
 
     @Test

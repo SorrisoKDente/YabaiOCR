@@ -33,12 +33,22 @@ data class AnkiQueuedNote(
     }
 }
 
+/** The card that was added to the queue and whether it really reached the file. */
+data class AnkiEnqueued(
+    val card: AnkiQueuedNote,
+    /** False when the file could not be written: the card is kept nowhere. */
+    val written: Boolean,
+)
+
 /**
  * The queue that keeps a card from being lost when the Anki is closed, the add-on is missing or the
  * AnkiDroid is not installed.
  *
  * The file is JSON Lines, one card per line, so a line that cannot be read costs that line and not
  * the whole queue. The clock and the file are injected: the test never touches the user's queue.
+ *
+ * A write that fails (a full disk, a read-only folder) does not throw: [enqueue] reports it, so the
+ * caller that prints «guardado» can tell whether the card is really in the file.
  *
  * A card that was sent is removed; a card that failed stays with the reason, and the next retry
  * sends it. The queue is capped so a collection the user never opens cannot fill the disk.
@@ -62,12 +72,12 @@ class AnkiQueue(
      * Adds [note] unless a card with the same key is already queued.
      *
      * The existing card is returned in that case — a second tap on the same word is not a second
-     * card, on either platform.
+     * card, on either platform — and it counts as written, because it is already in the file.
      */
-    fun enqueue(deck: String, model: String, note: AnkiNote): AnkiQueuedNote {
+    fun enqueue(deck: String, model: String, note: AnkiNote): AnkiEnqueued {
         val all = pending()
         val key = AnkiQueuedNote.keyOf(deck, model, note)
-        all.firstOrNull { it.key == key }?.let { return it }
+        all.firstOrNull { it.key == key }?.let { return AnkiEnqueued(it, written = true) }
 
         val added = AnkiQueuedNote(
             id = UUID.randomUUID().toString(),
@@ -78,8 +88,7 @@ class AnkiQueue(
         )
         val capped = (all + added).sortedBy { it.createdAt }
             .takeLast(maxEntries.coerceAtLeast(1))
-        write(capped)
-        return added
+        return AnkiEnqueued(added, written = write(capped))
     }
 
     /** The card reached Anki: it leaves the queue. */
@@ -100,15 +109,15 @@ class AnkiQueue(
         )
     }
 
-    private fun write(entries: List<AnkiQueuedNote>) {
+    /** Rewrites the file; false when the cards did not reach it. */
+    private fun write(entries: List<AnkiQueuedNote>): Boolean {
         if (entries.isEmpty()) {
-            runCatching { file.delete() }
-            return
+            return runCatching { file.delete() || !file.exists() }.getOrDefault(false)
         }
-        runCatching {
+        return runCatching {
             file.parentFile?.mkdirs()
             file.writeText(entries.joinToString("\n", postfix = "\n") { line(it) })
-        }
+        }.isSuccess
     }
 
     private fun line(entry: AnkiQueuedNote): String = JsonObject().apply {

@@ -139,6 +139,25 @@ class AnkiSenderTest {
     }
 
     @Test
+    fun `a card the queue cannot keep is not called saved and is not sent`() {
+        // The queue's parent is a regular file, so the folder cannot be created: a real write that
+        // fails, not an injected one.
+        val blocked = File(dir, "not-a-directory")
+        assertTrue("the blocking file was not created", blocked.createNewFile())
+        val unwritable = AnkiQueue(File(blocked, "anki-queue.jsonl"))
+        val anki = FakeAnki()
+
+        val result = AnkiSender(settings, unwritable) { anki }.send(note("食べる"))
+
+        assertEquals(
+            "a card that never reached the file was reported as kept",
+            AnkiSendStatus.NOT_SAVED,
+            result.status,
+        )
+        assertTrue("the card was sent without a line in the queue", anki.added.isEmpty())
+    }
+
+    @Test
     fun `the tags typed in Settings are added to the tags the card already has`() {
         settings.ankiTags = "yabai, jlpt"
         val anki = FakeAnki()

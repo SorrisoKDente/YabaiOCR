@@ -27,6 +27,7 @@ internal fun sendToAnki(
         AnkiSendStatus.ADDED -> AnkiPanelNotice(DesktopStrings.ankiAdded(result.deck), result.noteId)
         AnkiSendStatus.ALREADY_IN_ANKI -> AnkiPanelNotice(DesktopStrings.ankiAlreadyThere)
         AnkiSendStatus.QUEUED -> AnkiPanelNotice(DesktopStrings.ankiQueued(result.detail))
+        AnkiSendStatus.NOT_SAVED -> AnkiPanelNotice(DesktopStrings.ankiNotSaved)
     }
 }
 

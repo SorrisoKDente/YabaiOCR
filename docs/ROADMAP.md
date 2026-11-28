@@ -10329,10 +10329,19 @@ motivo quando o AnkiDroid não está disponível e é descartado quando o tipo d
 campos do `Yabai`. O aviso usa `ResultOverlay.addNote` com um «Desfazer» que chama
 `deleteNote`; o texto é escrito uma vez só. A permissão é pedida uma vez em `MainActivity`
 (`anki_permission_asked`) e uma recusa não vira insistência. O painel de busca também ganhou o
-botão por palavra, com a frase vazia, como no dicionário rápido do desktop. Onze testes novos:
+botão por palavra, com a frase vazia, como no dicionário rápido do desktop. A `AnkiQueue` passou a
+**reportar** a falha de escrita (`AnkiEnqueued.written`) em vez de a engolir com `runCatching`:
+sem linha no arquivo não há «guardado», e o envio nem é tentado — o painel diz «não foi adicionado:
+não foi possível guardar o cartão na fila» (`AnkiDroidFailure.NOT_SAVED`). Como `remove` também não
+lança, a remoção continua **fora** do `try` do envio: se o cartão já chegou e a reescrita do arquivo
+falhar, o desfecho continua «adicionado» — no pior caso sobra uma linha que o próximo retry vê como
+duplicata e descarta. Quinze testes novos:
 seis em `AnkiButtonsTest` (posição, texto/frase enviados, espera da primeira palavra, ajuste
-desligado, painel de erro e «Desfazer»/dedupe) e cinco em `AnkiDroidSenderTest` (fila, duplicata,
-campo faltando, retry e undo). Os testes **não foram executados nesta máquina** (sem SDK Android);
+desligado, painel de erro e «Desfazer»/dedupe), seis em `AnkiDroidSenderTest` (fila, duplicata,
+campo faltando, retry, undo e cartão que não chega ao arquivo) e três em `AnkiDroidNoticeTest`
+(«adicionado» com «Desfazer», «guardado» com o motivo e «falhou» com o motivo, no idioma do
+usuário); em `AnkiQueueTest`, um caso novo prende a escrita que falha (a pasta do arquivo é um
+ficheiro comum). Os testes **não foram executados nesta máquina** (sem SDK Android);
 a prova de mutação do A5 fica para o ambiente com SDK, junto do A9.
 
 ### A6 — Botões no desktop
@@ -10351,6 +10360,16 @@ a prova de mutação do A5 fica para o ambiente com SDK, junto do A9.
   aviso de dicionário sem verbete e a resposta do Anki podem aparecer juntos — cada um com a sua
   quebra — sem crescer por fora da estimativa e cortar a última definição.
 - `DesktopStrings` ganha os rótulos nos dois idiomas; nada de texto fixo na tela.
+- Fechado o mesmo buraco do «guardado» que o A5 fechou no celular: o `send` lia só `.card` do
+  `enqueue` e deitava fora o `written`, então o painel prometia «guardado» de um cartão que nunca
+  chegou ao arquivo. O `AnkiSender` agora devolve `AnkiSendStatus.NOT_SAVED` sem tentar o envio
+  quando `written` é falso, e `sendToAnki` mostra o texto próprio nos dois idiomas («Não foi
+  adicionado ao Anki — não foi possível guardar o cartão na fila.» / «Not added to Anki — the card
+  could not be saved to the queue.») — o mesmo vocabulário do `anki_failed` +
+  `anki_reason_not_saved` do celular —, sem «Desfazer», porque não há cartão. Dois testes novos usam uma
+  escrita que falha de verdade (a pasta da fila é um ficheiro comum):
+  `a card the queue cannot keep is not called saved and is not sent` em `AnkiSenderTest` e
+  `a card that never reached the queue is not called saved in either language` em `AnkiPanelTest`.
 
 Pronto quando: os três sítios chamam o mesmo caminho (fila → AnkiConnect), com teste de UI que não
 depende de Anki aberto (o cliente é interface, com dublê no teste).
@@ -10416,7 +10435,8 @@ qualquer mudança de comportamento. As regras que mais doem, e que a prova preci
 - `desktop`: `AnkiConnectTest` com `HttpServer` local; o `AnkiClient` é interface, então a UI é testada
   com dublê.
 - `app`: `AnkiDroidGatewayTest` em Robolectric com provider de mentira; `AnkiButtonsTest` para os
-  botões e o aviso.
+  botões e o «Desfazer»; `AnkiDroidSenderTest` para a política da fila; `AnkiDroidNoticeTest` para
+  os três avisos que chegam ao painel.
 - **E2E de verdade** (exigido pelo AGENTS para comportamento visível): Anki de desktop com o add-on
   instalado e o AnkiDroid num aparelho. Registrar o id da nota devolvido, o cartão aberto no Anki, o
   «Desfazer» removendo, e o caminho de falha com o Anki fechado (nota guardada e enviada depois).

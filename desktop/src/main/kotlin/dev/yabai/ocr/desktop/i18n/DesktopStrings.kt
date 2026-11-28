@@ -626,6 +626,12 @@ object DesktopStrings {
         "Saved to the Anki queue — it goes when Anki answers again. $reason"
     else
         "Guardado na fila do Anki — vai quando o Anki responder de novo. $reason"
+    /** The queue file could not be written: the card is kept nowhere, so nothing was sent. Same
+     *  wording as the Android `anki_failed` / `anki_reason_not_saved` pair. */
+    val ankiNotSaved: String get() = if (isEnglish)
+        "Not added to Anki — the card could not be saved to the queue."
+    else
+        "Não foi adicionado ao Anki — não foi possível guardar o cartão na fila."
     val ankiAlreadyThere: String get() = if (isEnglish)
         "Already in Anki — the card was not created again."
     else

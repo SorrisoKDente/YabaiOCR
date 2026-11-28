@@ -106,6 +106,31 @@ class AnkiPanelTest {
     }
 
     @Test
+    fun `a card that never reached the queue is not called saved in either language`() {
+        // The queue's parent is a regular file, so the folder cannot be created: a real write that
+        // fails, not an injected one.
+        val blocked = File(dir, "not-a-directory")
+        assertTrue("the blocking file was not created", blocked.createNewFile())
+        val unwritable = AnkiQueue(File(blocked, "anki-queue.jsonl"))
+        val anki = FakeAnki()
+
+        DesktopStrings.updateLanguage(DesktopLanguageChoice.PT_BR)
+        val pt = sendToAnki(settings, wordNote(sentenceMatch()), AnkiSender(settings, unwritable) { anki })
+        assertTrue(
+            "the panel did not say the card was not added: ${pt.text}",
+            pt.text.contains("Não foi adicionado ao Anki — não foi possível guardar o cartão na fila"),
+        )
+        assertTrue("a card that was kept nowhere was offered an undo", pt.undoId == null)
+
+        DesktopStrings.updateLanguage(DesktopLanguageChoice.EN_US)
+        val en = sendToAnki(settings, wordNote(sentenceMatch()), AnkiSender(settings, unwritable) { anki })
+        assertTrue(
+            "the panel did not say the card was not added: ${en.text}",
+            en.text.contains("Not added to Anki — the card could not be saved to the queue"),
+        )
+    }
+
+    @Test
     fun `the per-word card has no sentence it did not see`() {
         val note = wordNote(sentenceMatch())
 

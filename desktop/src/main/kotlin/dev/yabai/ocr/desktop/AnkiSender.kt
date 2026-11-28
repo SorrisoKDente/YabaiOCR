@@ -6,10 +6,10 @@ import dev.yabai.ocr.core.anki.AnkiQueue
 import java.io.File
 
 /**
- * The outcomes the panel has to tell apart: the card arrived, it was already there, or it is waiting
- * in the queue.
+ * The outcomes the panel has to tell apart: the card arrived, it was already there, it is waiting in
+ * the queue, or it never reached the queue file and is kept nowhere.
  */
-enum class AnkiSendStatus { ADDED, ALREADY_IN_ANKI, QUEUED }
+enum class AnkiSendStatus { ADDED, ALREADY_IN_ANKI, QUEUED, NOT_SAVED }
 
 data class AnkiSendResult(
     val status: AnkiSendStatus,
@@ -35,8 +35,13 @@ class AnkiSender(
     fun send(note: AnkiNote): AnkiSendResult {
         val deck = settings.ankiDeck.ifBlank { DEFAULT_DECK }
         val model = settings.ankiModel.ifBlank { DEFAULT_MODEL }
-        val queued = queue.enqueue(deck, model, note.copy(tags = (note.tags + tags()).distinct()))
-        return deliver(queued.deck, queued.model, queued.id, queued.note)
+        val tagged = note.copy(tags = (note.tags + tags()).distinct())
+        val queued = queue.enqueue(deck, model, tagged)
+        // A card that did not reach the file is kept nowhere: sending it anyway and then telling
+        // the panel it is saved would promise something the queue cannot keep.
+        if (!queued.written) return AnkiSendResult(AnkiSendStatus.NOT_SAVED)
+        val card = queued.card
+        return deliver(card.deck, card.model, card.id, card.note)
     }
 
     /** Sends everything that is waiting; returns how many arrived. */

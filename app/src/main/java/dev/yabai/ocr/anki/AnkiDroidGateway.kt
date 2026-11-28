@@ -17,6 +17,9 @@ enum class AnkiDroidFailure {
     MISSING_FIELD,
     INSERT_FAILED,
     DELETE_FAILED,
+
+    /** The card never reached the queue file, so nothing is kept for later. */
+    NOT_SAVED,
 }
 
 class AnkiDroidException(val failure: AnkiDroidFailure, message: String) : Exception(message)

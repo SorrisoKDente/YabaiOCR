@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.file.Files
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,7 +41,7 @@ class AnkiQueueTest {
         val queued = queue().enqueue("Yabai", "Yabai", note("食べる"))
 
         val reopened = queue().pending().single()
-        assertEquals(queued.id, reopened.id)
+        assertEquals(queued.card.id, reopened.id)
         assertEquals("食べる", reopened.note.firstField)
         assertEquals("Yabai", reopened.deck)
         assertEquals(AnkiQueueState.PENDING, reopened.state)
@@ -52,7 +53,7 @@ class AnkiQueueTest {
         now += 10
         val second = queue().enqueue("Yabai", "Yabai", note("食べる"))
 
-        assertEquals("the same word was queued twice", first.id, second.id)
+        assertEquals("the same word was queued twice", first.card.id, second.card.id)
         assertEquals(1, queue().pending().size)
     }
 
@@ -67,7 +68,7 @@ class AnkiQueueTest {
     @Test
     fun `a failed send keeps the card and the reason`() {
         val queued = queue().enqueue("Yabai", "Yabai", note("食べる"))
-        queue().markFailed(queued.id, "Anki fechado")
+        queue().markFailed(queued.card.id, "Anki fechado")
 
         val reopened = queue().pending().single()
         assertEquals(AnkiQueueState.FAILED, reopened.state)
@@ -77,7 +78,8 @@ class AnkiQueueTest {
     @Test
     fun `a sent card leaves the queue`() {
         val queued = queue().enqueue("Yabai", "Yabai", note("食べる"))
-        queue().remove(queued.id)
+        assertTrue("a card that reached the file was not reported as written", queued.written)
+        queue().remove(queued.card.id)
 
         assertTrue(queue().pending().isEmpty())
         assertTrue("an empty queue still leaves the file behind", !file.exists())
@@ -104,6 +106,20 @@ class AnkiQueueTest {
         val entries = queue().pending()
         assertEquals(1, entries.size)
         assertNotNull(entries.single().note.firstField)
+    }
+
+    @Test
+    fun `a card that cannot be written is not reported as saved`() {
+        // The queue's parent is a regular file, so the folder cannot be created: a real write that
+        // fails, not an injected one.
+        val blocked = File(dir, "not-a-directory")
+        assertTrue("the blocking file was not created", blocked.createNewFile())
+        val unwritable = AnkiQueue(File(blocked, "anki-queue.jsonl"), clock = { now++ })
+
+        val queued = unwritable.enqueue("Yabai", "Yabai", note("食べる"))
+
+        assertFalse("a card that never reached the file was reported as queued", queued.written)
+        assertTrue(unwritable.pending().isEmpty())
     }
 
     @Test
