@@ -161,6 +161,7 @@
     <string name="anki_test_not_installed">AnkiDroid is not installed.</string>
     <string name="anki_test_permission">The AnkiDroid permission was not granted.</string>
     <string name="anki_test_api">AnkiDroid\'s API is off (Advanced → Enable API).</string>
+    <string name="anki_test_failed">AnkiDroid could not be reached right now.</string>
     <string name="anki_note">The buttons send the card straight to AnkiDroid; the deck and the note type are created when missing. Without AnkiDroid, the card waits in the queue and is sent when it is back.</string>
     <string name="anki_shared">The card %1$s was opened to be shared as text; it stays in the queue.</string>
     <string name="anki_copied">No app on the phone takes text: the card %1$s was copied; it stays in the queue.</string>

@@ -16,9 +16,6 @@ object AnkiTsv {
     fun row(note: AnkiNote): String =
         AnkiFields.ORDER.joinToString("\t") { name -> cell(note.field(name)) }
 
-    /** One row per card, each on its own line: what the `.txt` holds. */
-    fun file(notes: List<AnkiNote>): String = notes.joinToString("") { row(it) + "\n" }
-
     /**
      * A field as one cell: no tab, no raw newline, and nothing added to what the card says.
      *
@@ -26,7 +23,7 @@ object AnkiTsv {
      * newline would end the note and the rest of the card would import as the next one. A tab becomes
      * a space, for the same reason on the other axis: it would start a new column.
      */
-    fun cell(field: String): String = field
+    private fun cell(field: String): String = field
         .trim()
         .replace("\r\n", "\n")
         .replace('\r', '\n')

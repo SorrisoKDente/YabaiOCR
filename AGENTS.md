@@ -52,7 +52,7 @@ sem que isso seja o comportamento pedido e testado.
 Windows/PowerShell, na raiz:
 
 ```powershell
-.\gradlew.bat :desktop:test --console=plain       # suíte desktop (656 testes em 27/11/2026)
+.\gradlew.bat :desktop:test --console=plain       # suíte desktop (666 testes em 28/11/2026)
 .\gradlew.bat :desktop:compileKotlin              # compilação rápida do desktop
 .\gradlew.bat :desktop:run --args="--minimized"   # app na bandeja, sem abrir Ajustes
 .\gradlew.bat :core:test                          # core (JVM puro)
@@ -67,16 +67,21 @@ Opções do `:core`:
 .\gradlew.bat :core:test -Pdicts="E:\Documentos\DicionariosJapones" # ZIPs reais do Yomitan
 ```
 
-A suíte desktop tem **656 testes** (650 executados + 6 pulados nesta máquina; nenhum depende da
-área de trabalho da máquina), o `:core` padrão (sem `-Plive`/`-Pdicts`) em **226** (200 executados
-+ 26 pulados) e o app, com Robolectric, em **1040** (520 em cada variante, debug e release), na
-verificação de 27/11/2026. A seção «Anki» do celular (A7, 28/11/2026) acrescentou testes ao `:app`
-(`AnkiSettingsTest` novo e quatro casos em `AnkiDroidGatewayTest`), mas a contagem do `:app` fica
-**por confirmar**: ela só se mede no ambiente com SDK, e nenhum teste do `:app` correu na máquina
-onde a seção foi escrita. Não copie números daqui para outro sítio sem os medir. No A8 (28/11/2026), medidos numa máquina Linux
-com SDK ausente: `:core` **232** (206 executados + 26 pulados) e `:desktop` **660** (659 executados
-+ 1 pulado), verdes; o `:app` daquela tarefa continua **por confirmar**. Se os números mudarem,
-confirme que os testes novos são intencionais e atualize ROADMAP/AGENTS.
+Opção do `:desktop`: `-Plive=1` liga o `AnkiConnectLiveTest`, que fala com o Anki aberto na máquina
+(AnkiConnect em `127.0.0.1:8765`) e apaga as notas que cria; sem ele fica pulado.
+
+A suíte desktop tem **666 testes** (657 executados + 9 pulados nesta máquina; nenhum depende da
+área de trabalho da máquina), o `:core` padrão (sem `-Plive`/`-Pdicts`) em **231** (205 executados
++ 26 pulados) e o app, com Robolectric, em **570 por variante** (debug e release, 1140 no total),
+medidos nesta máquina Windows em 28/11/2026, com o SDK presente. Não copie números daqui para outro
+sítio sem os medir.
+
+O A8 (28/11/2026) tem código e testes para o fallback — TSV no desktop, partilha de texto no
+Android —, mas continua em `[~]`: o «Pronto quando» do item, que é uma importação real de um
+`yabai-anki.txt` no Anki com contagem de notas, não foi feito. Os dois caminhos diretos já foram
+exercitados aqui: o `AnkiConnectLiveTest` com `-Plive=1` contra o Anki com AnkiConnect, e o painel do
+app num emulador com AnkiDroid. Falta importar `desktop/build/anki-e2e/yabai-anki.txt`, que o
+próprio teste escreve; não marque A8 como verificado sem essa contagem.
 
 ## Teste de regressão e prova de mutação
 

@@ -11,6 +11,7 @@ import dev.yabai.ocr.anki.AnkiDroidGateway
 import dev.yabai.ocr.anki.AnkiDroidPanel
 import dev.yabai.ocr.anki.AnkiDroidSendResult
 import dev.yabai.ocr.anki.AnkiDroidSender
+import dev.yabai.ocr.anki.installAnkiDroid
 import dev.yabai.ocr.core.anki.AnkiNote
 import dev.yabai.ocr.core.anki.AnkiQueue
 import dev.yabai.ocr.core.dict.DictionaryEntry
@@ -232,6 +233,8 @@ class AnkiSettingsTest {
         val (panel, said) = panelWith(sender) { card -> shared += card; true }
 
         panel.send(AnkiNote.word(match, "職員さんに聞いた"), label = "職員")
+        // The send hops onto Dispatchers.IO, so the notice is the point where the whole path ran.
+        val notice = said()
 
         assertEquals("the card was not handed to the share", 1, shared.size)
         assertEquals(
@@ -239,7 +242,7 @@ class AnkiSettingsTest {
             listOf("yabai"),
             shared.single().tags,
         )
-        assertEquals(context.getString(R.string.anki_shared, "職員"), said())
+        assertEquals(context.getString(R.string.anki_shared, "職員"), notice)
         assertEquals("the card left the queue", 1, queue.pending().size)
     }
 
@@ -288,8 +291,8 @@ class AnkiSettingsTest {
         Robolectric.buildActivity(MainActivity::class.java).setup().get()
 
     private companion object {
-        /** The action and extra androidx.activity's own permission request uses. */
-        const val PERMISSION_REQUEST = "androidx.activity.result.contract.action.REQUEST_PERMISSIONS"
-        const val PERMISSION_EXTRA = "androidx.activity.result.contract.extra.PERMISSIONS"
+        /** The action and extra the platform's own permission request uses. */
+        const val PERMISSION_REQUEST = "android.content.pm.action.REQUEST_PERMISSIONS"
+        const val PERMISSION_EXTRA = "android.content.pm.extra.REQUEST_PERMISSIONS_NAMES"
     }
 }

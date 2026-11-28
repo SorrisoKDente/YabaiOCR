@@ -49,6 +49,11 @@ tasks.withType<Test>().configureEach {
     // Folder holding the PP-OCR files, for the desktop engine's end-to-end test.
     // Enable with:  gradle :desktop:test -Pppocr="C:\path\to\home"  (home/ppocr_v6 holds the 3 files)
     (project.findProperty("ppocr") as String?)?.let { systemProperty("yabai.ppocr", it) }
+    // Opt-in integration test that talks to the Anki the user has open, through AnkiConnect.
+    // Enable with:  gradle :desktop:test -Plive=1 --tests '*AnkiConnectLiveTest*'
+    if (project.hasProperty("live")) {
+        systemProperty("yabai.live", "1")
+    }
     testLogging {
         events("passed", "skipped", "failed")
         showStandardStreams = true

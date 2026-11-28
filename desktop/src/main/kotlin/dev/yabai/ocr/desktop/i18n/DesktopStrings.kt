@@ -638,11 +638,11 @@ object DesktopStrings {
         "Já está no Anki — o cartão não foi criado de novo."
     /** The fallback of A8: where the card went when AnkiConnect could not take it. */
     fun ankiTsvSaved(path: String): String = if (isEnglish)
-        "The card is also in $path (and on the clipboard): in Anki use «Import File», tab as the " +
-            "separator and «Allow HTML in fields»."
+        "The card is also in $path: in Anki use «Import File», tab as the separator and «Allow HTML " +
+            "in fields»."
     else
-        "O cartão também está em $path (e na área de transferência): no Anki use «Importar arquivo», " +
-            "tabulação como separador e «Permitir HTML nos campos»."
+        "O cartão também está em $path: no Anki use «Importar arquivo», tabulação como separador e " +
+            "«Permitir HTML nos campos»."
     val ankiUndone: String get() = if (isEnglish)
         "Card removed from Anki."
     else

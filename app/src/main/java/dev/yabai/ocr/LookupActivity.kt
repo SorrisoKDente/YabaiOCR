@@ -103,9 +103,9 @@ class LookupActivity : AppCompatActivity() {
             ),
         )
         setContentView(host)
-        anki = AnkiDroidPanel(this, scope) { notice ->
+        anki = AnkiDroidPanel(this, scope, show = { notice ->
             overlay.addNote(notice.text, notice.undo)
-        }
+        })
         anki.retryQueued()
         // The doorway theme is transparent so the panel can replace it without a flash; this path is
         // a screen of its own (no overlay permission) and needs its own paper.

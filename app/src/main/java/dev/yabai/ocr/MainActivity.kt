@@ -1017,6 +1017,9 @@ class MainActivity : AppCompatActivity() {
             }
 
             AnkiDroidFailure.API_DISABLED -> toast(getString(R.string.anki_test_api))
+            // The other failures are about a card, and this screen has none; saying so is better
+            // than naming a cause it did not see.
+            else -> toast(getString(R.string.anki_test_failed))
         }
     }
 

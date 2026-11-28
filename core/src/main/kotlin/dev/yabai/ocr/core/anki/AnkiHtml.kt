@@ -11,6 +11,9 @@ import dev.yabai.ocr.core.dict.Furigana
  */
 object AnkiHtml {
 
+    /** A furigana reading with its tag, so the plain text can drop the reading with it. */
+    private val RT_TAG = Regex("<rt[^>]*>.*?</rt>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+
     /** `& < > "`, in the order that keeps an escape from escaping another. */
     fun escape(text: String): String = buildString(text.length + 8) {
         for (character in text) {
@@ -89,9 +92,16 @@ object AnkiHtml {
         return out.toString()
     }
 
-    /** Removes tags and turns the entity escapes back into characters. */
+    /**
+     * Removes tags and turns the entity escapes back into characters.
+     *
+     * The reading of a `<rt>` goes away with its tag: a plain text that keeps it writes the word
+     * twice into itself (`食たべました`), which is unreadable in a note field — the reading is its
+     * own field on the card.
+     */
     private fun strip(html: String): String {
         var text = html
+            .replace(RT_TAG, "")
             .replace(Regex("<br\\s*/?>", RegexOption.IGNORE_CASE), "\n")
             .replace(Regex("</p>", RegexOption.IGNORE_CASE), "\n")
             .replace(Regex("<[^>]+>"), "")

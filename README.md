@@ -183,8 +183,8 @@ that cannot be sent waits in a queue. AnkiDroid must be installed; the app asks 
 once on the main screen.
 
 **When Anki is not there.** A card that AnkiConnect could not take is also appended as a TSV row to
-`yabai-anki.txt` in `~/.yabai_ocr` and copied to the clipboard: in Anki use **Import File**, tabs as
-the separator and **Allow HTML in fields**. On the phone the card opens the system share sheet as
+`yabai-anki.txt` in `~/.yabai_ocr`, and the folder opens on the first card of the session: in Anki use
+**Import File**, tabs as the separator and **Allow HTML in fields**. On the phone the card opens the system share sheet as
 plain text, so any app you pick can take it; when nothing takes text, the card goes to the clipboard
 and the panel says so.
 

@@ -186,8 +186,8 @@ cartão que não pôde ser enviado fica numa fila. O AnkiDroid precisa estar ins
 permissão dele uma vez na tela principal.
 
 **Quando o Anki não está lá.** O cartão que o AnkiConnect não pôde receber também é escrito como linha
-TSV em `yabai-anki.txt`, na pasta `~/.yabai_ocr`, e copiado para a área de transferência: no Anki use
-**Importar arquivo**, tabulação como separador e **Permitir HTML nos campos**. No celular o cartão abre
+TSV em `yabai-anki.txt`, na pasta `~/.yabai_ocr`, e a pasta abre no primeiro cartão da sessão: no Anki
+use **Importar arquivo**, tabulação como separador e **Permitir HTML nos campos**. No celular o cartão abre
 o seletor de partilha como texto puro, então qualquer app escolhido pode recebê-lo; quando nenhum aceita
 texto, o cartão vai para a área de transferência e o painel diz isso.
 

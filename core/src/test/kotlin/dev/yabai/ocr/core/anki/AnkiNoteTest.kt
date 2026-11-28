@@ -115,7 +115,10 @@ class AnkiNoteTest {
         val note = AnkiNote.word(match("食べました", term = "食べる"), "私は食べました。", "27/11/2026")
         val plain = AnkiHtml.plain(note)
 
-        assertTrue(plain.contains("食べました"))
+        // The word is written as the sentence prints it, once: the reading of a <rt> must not be
+        // spliced into it («食たべました»), which is what a note field would otherwise receive.
+        assertTrue("the plain word kept its reading inside it: $plain", plain.startsWith("食べました"))
+        assertTrue("the plain word was doubled: $plain", !plain.contains("食たべました"))
         assertTrue("the ruby markup survived the plain text", !plain.contains("<ruby>"))
         assertTrue("the bold markup survived the plain text", !plain.contains("<b>"))
         assertTrue(plain.contains("私は食べました。"))

@@ -73,16 +73,4 @@ class AnkiTsvTest {
         )
     }
 
-    @Test
-    fun `a file is one line per card`() {
-        val file = AnkiTsv.file(
-            listOf(
-                note(AnkiFields.WORD to "食べる"),
-                note(AnkiFields.WORD to "飲む"),
-            ),
-        )
-
-        assertEquals("食べる\t\t\t\t\n飲む\t\t\t\t\n", file)
-        assertEquals(2, file.count { it == '\n' })
-    }
 }

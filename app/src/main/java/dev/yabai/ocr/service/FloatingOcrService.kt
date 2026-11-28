@@ -216,9 +216,9 @@ class FloatingOcrService : Service(), OverlayController.Callbacks {
         overlays = OverlayController(this).apply {
             callbacks = this@FloatingOcrService
         }
-        anki = AnkiDroidPanel(this, scope) { notice ->
+        anki = AnkiDroidPanel(this, scope, show = { notice ->
             overlays.showResultNote(notice.text, notice.undo)
-        }
+        })
         anki.retryQueued()
     }
 

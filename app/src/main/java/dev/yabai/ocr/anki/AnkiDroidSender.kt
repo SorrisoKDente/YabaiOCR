@@ -172,12 +172,13 @@ fun AnkiDroidOutcome.notice(
  * queue and the notice are the answer.
  */
 val AnkiDroidOutcome.needsFallback: Boolean
-    get() = this is AnkiDroidOutcome.Queued &&
-        failure in setOf(
-            AnkiDroidFailure.NOT_INSTALLED,
-            AnkiDroidFailure.PERMISSION,
-            AnkiDroidFailure.API_DISABLED,
-        )
+    get() = this is AnkiDroidOutcome.Queued && when (failure) {
+        AnkiDroidFailure.NOT_INSTALLED,
+        AnkiDroidFailure.PERMISSION,
+        AnkiDroidFailure.API_DISABLED,
+        -> true
+        else -> false
+    }
 
 /** The notice for a card that left as text (A8): through the chooser, or onto the clipboard. */
 fun fallbackNotice(context: Context, label: String, shared: Boolean): AnkiDroidNotice = AnkiDroidNotice(

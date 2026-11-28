@@ -10127,7 +10127,7 @@ credencial de Anki, não pede conta: essa é a parte que torna a integração ba
 | A5 | `[x]` | **Botões no painel do celular**: por palavra e da frase, com aviso no próprio painel e «Desfazer» | fácil |
 | A6 | `[x]` | **Botões no desktop**: janela de resultado, dicionário rápido e cartão do hover | fácil |
 | A7 | `[x]` | **Ajustes nos dois lados** (ativar, baralho, tipo de nota, endereço, etiquetas) e strings pt-BR/en | fácil |
-| A8 | `[x]` | **Fallback sem Anki**: TSV importável no desktop, `ACTION_SEND` de texto no Android | fácil |
+| A8 | `[~]` | **Fallback sem Anki**: TSV importável no desktop, `ACTION_SEND` de texto no Android | fácil |
 | A9 | `[ ]` | **Testes, prova de mutação e E2E** com Anki e AnkiDroid de verdade | médio |
 | A10 | `[ ]` | **Documentação**: README (×2), ARCHITECTURE (×2), AGENTS | fácil |
 
@@ -10149,10 +10149,11 @@ provider direto (`com.ichi2.anki.flashcards`), confere instalação e permissão
 nota, casa os campos por nome, recusa duplicata pelo primeiro campo, move os cartões para o baralho
 e apaga para o «Desfazer»; a permissão e o `<queries>` estão no manifesto. A5 fechou os botões do
 celular: palavra e frase chamam o mesmo caminho (fila → provider), com aviso no painel e «Desfazer»,
-e a permissão é pedida uma vez na tela principal. A8 está em `[x]` (TSV no desktop, partilha de texto no Android), e A9 não fecha sem E2E com Anki
-e AnkiDroid de verdade — nesta
-máquina não há nenhum dos dois, então o que existe é teste de unidade (14 no `:core`, 20 no
-`:desktop`, 23 no `:app` em Robolectric) e sete provas de mutação: rubi montado sobre a forma do dicionário, remoção da fila antes
+e a permissão é pedida uma vez na tela principal. A8 está em `[~]`: o TSV do desktop e a partilha de texto do Android estão escritos e cobertos por
+testes, mas o «Pronto quando» do item — uma importação real no Anki com contagem de notas — não foi
+feito. A9 não fecha sem E2E com Anki e AnkiDroid de verdade, e nesta máquina não há nenhum dos dois; o
+que existe é teste de unidade, medido em 28/11/2026 (19 no `:core`, 25 no `:desktop` e 49 no `:app`
+em Robolectric) e sete provas de mutação: rubi montado sobre a forma do dicionário, remoção da fila antes
 da confirmação, fila sem a chave de dedupe, duplicata guardada em vez de resolvida, queda para o
 `/api/v1` desligada, qualquer recusa do add-on tratada como duplicata e qualquer recusa tratada como
 resolvida.
@@ -10437,31 +10438,37 @@ provider de mentira, campo vazio a cair no padrão, os separadores das etiquetas
 que mostra, o «Testar» a dizer que falta o AnkiDroid, e a permissão negada: o aviso próprio **e** o
 pedido de permissão a ser lançado outra vez, lido no `nextStartedActivityForResult`) e quatro em
 `AnkiDroidGatewayTest` (`readyFailure` nos quatro estados); `SettingsTabsTest` passou a prender as
-cinco vistas novas na aba *Leitura*. Provas de mutação, ainda por correr: fixar o baralho em `DEFAULT_DECK` no painel, tirar
-o `distinct` das etiquetas, tirar o `ifBlank` do campo vazio, e fazer `readyFailure` devolver `null`
-— cada uma derruba o teste acima. Nesta máquina não há SDK nem Robolectric, então **nenhum teste do
-`:app` foi executado**; a contagem do `:app` fica **por confirmar**, porque só se mede no ambiente
-com SDK. A última medição registada no AGENTS (1040, 520 por variante) é de 27/11/2026, antes
-desta seção.
+cinco vistas novas na aba *Leitura*. Provas de mutação desta seção, **ainda por correr**: fixar o
+baralho em `DEFAULT_DECK` no painel, tirar o `distinct` das etiquetas, tirar o `ifBlank` do campo
+vazio, e fazer `readyFailure` devolver `null` — cada uma deveria derrubar o teste acima.
+
+Na altura em que a seção foi escrita esta máquina não tinha SDK, e **nenhum teste do `:app` correu**;
+por isso a contagem ficou por confirmar. Em 28/11/2026 o SDK está presente e a suíte do `:app` correu
+inteira: **570 testes por variante (debug e release, 1140 no total), verdes**. O que continua em
+aberto não é a contagem: são as mutações acima e o E2E num aparelho com AnkiDroid.
 
 ### A8 — Fallback sem Anki
 
-**Implementado (28/11/2026).** Quando o caminho direto não está disponível, o cartão sai na mesma, por
-um caminho que não depende do Anki nem do provider.
+**Código escrito (28/11/2026), E2E não feito.** Quando o caminho direto não está disponível, o cartão
+sai na mesma, por um caminho que não depende do Anki nem do provider.
 
 - **Desktop**: `core/anki/AnkiTsv.kt` escreve o cartão como uma linha TSV com as cinco colunas na
   ordem do tipo de nota (`Palavra`, `Leitura`, `Significado`, `Frase`, `Fonte`) e o HTML intacto, para
   o rubi sobreviver no «Permitir HTML nos campos»; um tab vira espaço e uma mudança de linha vira
   `<br>`, porque no formato do ficheiro seriam uma coluna nova e uma nota nova, e campo vazio fica
   célula vazia em vez de um valor inventado. `desktop/AnkiTsvFile.kt` anexa essa linha a
-  `yabai-anki.txt` na pasta do app (a mesma da fila e dos ajustes), põe a mesma linha na área de
-  transferência e abre a pasta; cada passo falha em silêncio, porque o cartão continua na fila. O
-  `sendToAnki` só o faz quando o AnkiConnect não responde (`QUEUED`) ou a fila não pôde ser escrita
-  (`NOT_SAVED`), e o aviso diz onde o cartão ficou e como importar («Importar arquivo», tabulação,
-  «Permitir HTML nos campos»).
+  `yabai-anki.txt` na pasta do app (a mesma da fila e dos ajustes) e, **no primeiro cartão da
+  sessão**, abre essa pasta; os cartões seguintes só anexam a linha. A primeira versão abria a pasta e
+  copiava a linha para a área de transferência em cada envio falhado: com o Anki fechado uns minutos,
+  isso enchia o ecrã de janelas e apagava o que o utilizador tinha copiado. Nada vai para a área de
+  transferência agora, e o aviso nomeia o caminho. Cada passo falha em silêncio, porque o cartão
+  continua na fila. O `sendToAnki` só o faz quando o AnkiConnect não responde (`QUEUED`); no
+  `NOT_SAVED` — a fila não pôde ser escrita — o TSV vive na mesma pasta e também não seria escrito,
+  então o aviso diz só que o cartão não foi adicionado, em vez de prometer um ficheiro que não existe.
 - **Android**: `anki/AnkiShare.kt` abre um `ACTION_SEND` de `text/plain` com o cartão em
   `AnkiHtml.plain` (rubi num campo de nota é ruído) e deixa o seletor do aparelho decidir quem
-  recebe. `AnkiDroidOutcome.needsFallback` limita-o aos três estados em que o AnkiDroid não tem
+  recebe. O texto puro também deixa de colar a leitura do `<rt>` dentro da palavra — `食たべました`
+  não se lê —, e a leitura continua no campo dela. `AnkiDroidOutcome.needsFallback` limita-o aos três estados em que o AnkiDroid não tem
   opinião sobre o cartão — ausente, sem permissão, API desligada; duplicata, campo que falta e insert
   falhado são o provider a responder, e aí a fila e o aviso é que são a resposta. Sem nenhum app que
   aceite texto (`accepts` ignora o próprio Yabai, que também aceita `text/plain`), o cartão vai para a
@@ -10469,19 +10476,50 @@ um caminho que não depende do Anki nem do provider.
   dedupe do primeiro campo é o que impede a nota de nascer duas vezes quando o AnkiDroid voltar.
 - O bom caminho fica com um passo só: nada disto aparece quando o AnkiConnect ou o provider respondem.
 
-Testes: `core` `AnkiTsvTest` (5 — ordem das colunas, campo vazio, tab e mudanças de linha dentro de um
-campo, HTML preservado, uma linha por cartão); `desktop` `AnkiPanelTest` (+1 — o ficheiro escrito com a
-linha do cartão e o aviso a nomear o caminho); `app` `AnkiShareTest` (4 — texto sem marcação, o próprio
-app não conta como destino, cópia quando nada aceita, seletor com o cartão dentro),
-`AnkiDroidSenderTest` (+1 — só os três estados sem caminho direto pedem o fallback) e
-`AnkiSettingsTest` (+2 — o painel entrega o cartão à partilha e mantém a fila; sem ninguém que o
-aceite, diz que copiou). Mutações provadas nesta máquina: colunas a seguir o mapa do cartão (4 testes
-caem), `\n` deixado cru na linha (1 cai), campo vazio com marcador (4 caem), `sendToAnki` sem a
-exportação (1 cai no desktop); restauradas, `:core` e `:desktop` verdes outra vez.
+Testes, medidos nesta máquina em 28/11/2026: `:core` **231** (205 executados + 26 pulados),
+`:desktop` **666** (657 + 9) e `:app` **570 por variante** (debug e release, 1140 no total), todos
+verdes. Da seção: `AnkiTsvTest` (4 — ordem das colunas, campo vazio, tab e mudanças de linha dentro de
+um campo, HTML preservado), `AnkiPanelTest` (7 — o ficheiro com a linha do cartão e o aviso a nomear o
+caminho, e a área de transferência intocada, entre os do A6), `AnkiFallbackRevealTest` (2 — a pasta
+abre uma vez e todos os cartões chegam ao ficheiro), `AnkiConnectLiveTest` (3, pulado sem `-Plive=1`
+— a versão que o add-on responde, o cartão real que entra, é duplicata e volta depois de apagado, e a
+linha do fallback escrita com o código de produção), `AnkiShareTest` (4 — texto sem marcação, o próprio app não conta como destino, cópia
+quando nada aceita, seletor com o cartão dentro), `AnkiDroidSenderTest` (10, incluindo só os três
+estados sem caminho direto a pedir o fallback) e `AnkiSettingsTest` (8 — o painel entrega o cartão à
+partilha e mantém a fila; sem ninguém que o aceite, diz que copiou).
 
-E2E por fazer: importar à mão um `yabai-anki.txt` no Anki e contar as notas na coleção, e um aparelho
-sem nenhum app que aceite `text/plain` para ver a cópia. Nesta máquina não há SDK, então os testes do
-`:app` desta tarefa não correram.
+Mutações provadas nesta ronda: a pasta a abrir em cada cartão (1 teste cai), `\n` deixado cru na linha
+TSV (1 cai), envio falhado sem ir para o ficheiro (1 cai), o fallback a copiar de novo para a área de
+transferência (1 cai) e `plain` a manter a leitura do `<rt>` (1 cai, no `:core` e no `:app`);
+restauradas, as três suítes voltaram a verde.
+
+Para o `:app` correr foi preciso corrigi-lo: o `when` do «Testar» não cobria os quatro
+`AnkiDroidFailure` acrescentados nas seções anteriores (agora tem `else` com `anki_test_failed`, nos
+dois idiomas), os três sítios que constroem o painel passavam a lambda final, que com o `share` como
+último parâmetro caía no tipo errado (agora `show = { … }`), e o `AnkiSettingsTest` não importava o
+`installAnkiDroid`. Sem isso, nenhum teste do `:app` era compilado, quanto mais corrido.
+
+**E2E de 28/11/2026.** Com o AnkiConnect instalado no Anki desta máquina, o `AnkiConnectLiveTest`
+(`-Plive=1`) correu contra a coleção real: o «Testar» devolveu a versão 6, o `AnkiSender.send` deu
+`ADDED` com id de nota, o mesmo cartão repetido voltou `ALREADY_IN_ANKI` — é o Anki a recusar a
+duplicata, não um dublê — e, com a nota apagada, o mesmo cartão entrou outra vez. O teste apaga as
+notas que cria.
+
+**E2E do Android (LDPlayer, Android 9, AnkiDroid instalado):** com o APK de debug instalado e a
+permissão `com.ichi2.anki.permission.READ_WRITE_DATABASE` concedida por `pm grant`, o «Testar» dos
+Ajustes respondeu «O AnkiDroid respondeu: os cartões podem ser enviados»; o «＋ Anki» do cartão de
+食べる respondeu «食べる adicionado a “Yabai”» e o AnkiDroid passou a listar o baralho «Yabai 1 0 0»
+(«1 ficha pendente»); o segundo toque respondeu «食べる já está no AnkiDroid» — o duplicado é o
+AnkiDroid a responder, não a fila; um cartão de 走る entrou e o «Desfazer» respondeu «Cartão removido
+do AnkiDroid», com a contagem do AnkiDroid de volta a 1. O baralho de teste foi apagado no fim («A
+coleção está vazia», «1 ficha apagada de Yabai»).
+
+**Continua por fazer o «Pronto quando»**: importar um `yabai-anki.txt` no Anki — o import é um gesto
+na interface, que o AnkiConnect não expõe — e contar as notas na coleção. A linha é escrita pelo
+código de produção em `desktop/build/anki-e2e/yabai-anki.txt` (o terceiro teste do
+`AnkiConnectLiveTest`). Falta também ver a cópia num aparelho sem nenhum app que aceite
+`text/plain`. Por isso A8 fica em `[~]`: o código, os testes, o AnkiConnect e o AnkiDroid foram
+provados, a importação do `.txt` não.
 
 ### A9 — Testes, mutação e E2E
 

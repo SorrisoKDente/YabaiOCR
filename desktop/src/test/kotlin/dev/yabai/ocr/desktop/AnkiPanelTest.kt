@@ -7,11 +7,16 @@ import dev.yabai.ocr.core.anki.AnkiTsv
 import dev.yabai.ocr.core.dict.DictionaryEntry
 import dev.yabai.ocr.core.dict.TokenMatch
 import dev.yabai.ocr.desktop.i18n.DesktopStrings
+import java.awt.GraphicsEnvironment
+import java.awt.Toolkit
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
 import java.io.File
 import java.nio.file.Files
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeFalse
 import org.junit.Test
 
 /**
@@ -116,7 +121,7 @@ class AnkiPanelTest {
         val anki = FakeAnki()
 
         DesktopStrings.updateLanguage(DesktopLanguageChoice.PT_BR)
-        val pt = sendToAnki(settings, wordNote(sentenceMatch()), AnkiSender(settings, unwritable) { anki }) { null }
+        val pt = sendToAnki(settings, wordNote(sentenceMatch()), AnkiSender(settings, unwritable) { anki })
         assertTrue(
             "the panel did not say the card was not added: ${pt.text}",
             pt.text.contains("Não foi adicionado ao Anki — não foi possível guardar o cartão na fila"),
@@ -124,7 +129,7 @@ class AnkiPanelTest {
         assertTrue("a card that was kept nowhere was offered an undo", pt.undoId == null)
 
         DesktopStrings.updateLanguage(DesktopLanguageChoice.EN_US)
-        val en = sendToAnki(settings, wordNote(sentenceMatch()), AnkiSender(settings, unwritable) { anki }) { null }
+        val en = sendToAnki(settings, wordNote(sentenceMatch()), AnkiSender(settings, unwritable) { anki })
         assertTrue(
             "the panel did not say the card was not added: ${en.text}",
             en.text.contains("Not added to Anki — the card could not be saved to the queue"),
@@ -153,6 +158,37 @@ class AnkiPanelTest {
             "the panel did not say where the card went: ${notice.text}",
             notice.text.contains(file.absolutePath),
         )
+    }
+
+    /**
+     * The first version of this fallback put the row on the clipboard on every failed send, wiping
+     * whatever the user had copied there — Anki closed for a few minutes meant losing it again and
+     * again. The card goes to the file, and to the file only.
+     */
+    @Test
+    fun `a failed send never writes to the clipboard`() {
+        assumeFalse("no clipboard without a display", GraphicsEnvironment.isHeadless())
+        val clipboard = Toolkit.getDefaultToolkit().systemClipboard
+        val previous = runCatching { clipboard.getData(DataFlavor.stringFlavor)?.toString() }.getOrNull()
+        val marker = "yabai clipboard marker"
+        try {
+            clipboard.setContents(StringSelection(marker), null)
+            val anki = FakeAnki(AnkiException(AnkiFailure.NOT_RUNNING, "AnkiConnect is not answering"))
+
+            val notice = sendToAnki(settings, wordNote(sentenceMatch()), sender(anki)) { note ->
+                // The production export, with only the folder open silenced.
+                AnkiTsvFile.export(note, dir) {}
+            }
+
+            assertTrue("the TSV was not written: ${notice.text}", File(dir, AnkiTsvFile.FILE_NAME).isFile)
+            assertEquals(
+                "a failed send rewrote the clipboard",
+                marker,
+                clipboard.getData(DataFlavor.stringFlavor)?.toString(),
+            )
+        } finally {
+            previous?.let { runCatching { clipboard.setContents(StringSelection(it), null) } }
+        }
     }
 
     @Test
