@@ -10343,6 +10343,24 @@ campo faltando, retry, undo e cartão que não chega ao arquivo) e três em `Ank
 usuário); em `AnkiQueueTest`, um caso novo prende a escrita que falha (a pasta do arquivo é um
 ficheiro comum). Os testes **não foram executados nesta máquina** (sem SDK Android);
 a prova de mutação do A5 fica para o ambiente com SDK, junto do A9.
+- Fechadas as pendências da revisão do A5. `AnkiDroidNoticeTest` cobre o quarto aviso: uma carta que
+  o AnkiDroid já tinha (`Duplicate`) diz «já está no AnkiDroid» e **não** oferece «Desfazer» — antes
+  só `Added`, `Queued` e `Failed` tinham teste. `AnkiDroidNotice` deixou de ser `data class`: com a
+  lambda do «Desfazer» como campo, o `equals`/`toString` gerados comparavam e imprimiam a closure
+  (dois avisos com a mesma frase não eram iguais, e o log mostrava o endereço da lambda); agora é
+  classe simples com `toString` só do texto (`a notice prints its sentence, never the closure behind
+  «Desfazer»»). O `undo()` deixou de usar `runCatching`: ele engolia `CancellationException` e
+  transformava um cancelamento de corrotina em recusa do provider. O mesmo valia para `send()` e
+  `retryQueued()`, onde o cancelamento virava «guardado» e marcava o cartão como falha; os três
+  relançam agora o cancelamento, e o cartão de um envio cancelado fica na fila intacto
+  (`a cancelled undo is not reported as a refused card`, `a cancelled send keeps the card waiting
+  instead of inventing a failure`, `a cancelled retry keeps the card waiting instead of inventing a
+  failure`). A política de falha, que estava copiada nos dois envios, vive agora em `keepOrDrop`.
+  `AnkiDroidSenderTest` **correu**: o ficheiro é Kotlin puro, então foi compilado no JVM do desktop
+  contra a `AnkiQueue` real (em pasta temporária) e stubs de `Context`/`R`/`AnkiDroidGateway`, e os
+  nove testes passaram; tirar o relançamento do envio, tirá-lo do retry ou guardar o cartão sem campo
+  derruba um teste cada. `AnkiDroidNoticeTest` continua **não executado** (Robolectric precisa do
+  `android-all`, que só vem com o SDK Android).
 
 ### A6 — Botões no desktop
 
@@ -10435,8 +10453,12 @@ qualquer mudança de comportamento. As regras que mais doem, e que a prova preci
 - `desktop`: `AnkiConnectTest` com `HttpServer` local; o `AnkiClient` é interface, então a UI é testada
   com dublê.
 - `app`: `AnkiDroidGatewayTest` em Robolectric com provider de mentira; `AnkiButtonsTest` para os
-  botões e o «Desfazer»; `AnkiDroidSenderTest` para a política da fila; `AnkiDroidNoticeTest` para
-  os três avisos que chegam ao painel.
+  botões e o «Desfazer»; `AnkiDroidSenderTest` para a política da fila (incluindo o cancelamento do
+  «Desfazer», do envio e do retry); `AnkiDroidNoticeTest` para os quatro avisos que chegam ao painel.
+- Nenhum teste de texto de interface depende do locale da máquina: ele fixa o idioma com
+  `DesktopStrings.updateLanguage` e restaura no fim. `HoverCapabilityTest` afirmava «dicionário» e
+  falhava num host `en_US`; agora afirma o aviso de falta de dicionário nos **dois** idiomas, e a
+  mutação que torna o texto só inglês (ou remove a recusa) derruba o teste.
 - **E2E de verdade** (exigido pelo AGENTS para comportamento visível): Anki de desktop com o add-on
   instalado e o AnkiDroid num aparelho. Registrar o id da nota devolvido, o cartão aberto no Anki, o
   «Desfazer» removendo, e o caminho de falha com o Anki fechado (nota guardada e enviada depois).

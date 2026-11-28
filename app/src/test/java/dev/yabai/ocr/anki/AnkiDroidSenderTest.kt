@@ -3,7 +3,9 @@ package dev.yabai.ocr.anki
 import dev.yabai.ocr.core.anki.AnkiFields
 import dev.yabai.ocr.core.anki.AnkiNote
 import dev.yabai.ocr.core.anki.AnkiQueue
+import dev.yabai.ocr.core.anki.AnkiQueueState
 import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -149,5 +151,68 @@ class AnkiDroidSenderTest {
             { throw AnkiDroidException(AnkiDroidFailure.DELETE_FAILED, "no") },
         )
         assertFalse(refusing.undo(9))
+    }
+
+    @Test
+    fun `a cancelled send keeps the card waiting instead of inventing a failure`() {
+        val queue = newQueue()
+        val sender = AnkiDroidSender(
+            queue,
+            { _, _, _ -> throw CancellationException("cancelled") },
+            {},
+        )
+
+        val thrown = runCatching { sender.send(note) }.exceptionOrNull()
+
+        assertTrue(
+            "cancellation was swallowed and turned into an outcome: $thrown",
+            thrown is CancellationException,
+        )
+        assertEquals("the cancelled card left the queue", 1, queue.pending().size)
+        assertEquals(
+            "the cancelled card was marked as a provider failure",
+            AnkiQueueState.PENDING,
+            queue.pending().single().state,
+        )
+    }
+
+    @Test
+    fun `a cancelled retry keeps the card waiting instead of inventing a failure`() {
+        val queue = newQueue()
+        queue.enqueue("Yabai", "Yabai Basic", note)
+        val sender = AnkiDroidSender(
+            queue,
+            { _, _, _ -> throw CancellationException("cancelled") },
+            {},
+        )
+
+        val thrown = runCatching { sender.retryQueued() }.exceptionOrNull()
+
+        assertTrue(
+            "cancellation was swallowed and turned into a count: $thrown",
+            thrown is CancellationException,
+        )
+        assertEquals("the cancelled card left the queue", 1, queue.pending().size)
+        assertEquals(
+            "the cancelled card was marked as a provider failure",
+            AnkiQueueState.PENDING,
+            queue.pending().single().state,
+        )
+    }
+
+    @Test
+    fun `a cancelled undo is not reported as a refused card`() {
+        val sender = AnkiDroidSender(
+            newQueue(),
+            { _, _, _ -> error("not used") },
+            { throw CancellationException("cancelled") },
+        )
+
+        val thrown = runCatching { sender.undo(9) }.exceptionOrNull()
+
+        assertTrue(
+            "cancellation was swallowed and turned into a provider refusal: $thrown",
+            thrown is CancellationException,
+        )
     }
 }

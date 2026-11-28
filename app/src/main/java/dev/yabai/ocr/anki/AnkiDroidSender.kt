@@ -5,6 +5,7 @@ import dev.yabai.ocr.R
 import dev.yabai.ocr.core.anki.AnkiNote
 import dev.yabai.ocr.core.anki.AnkiQueue
 import java.io.File
+import kotlin.coroutines.cancellation.CancellationException
 
 /** What happened to a card handed to the AnkiDroid sender. */
 sealed interface AnkiDroidOutcome {
@@ -14,8 +15,16 @@ sealed interface AnkiDroidOutcome {
     data class Failed(val failure: AnkiDroidFailure) : AnkiDroidOutcome
 }
 
-/** Text for the panel, with the «Desfazer» action when the card can still be removed. */
-data class AnkiDroidNotice(val text: String, val undo: (() -> Unit)? = null)
+/**
+ * Text for the panel, with the «Desfazer» action when the card can still be removed.
+ *
+ * Deliberately not a `data class`: the action is a lambda, so the generated `equals`/`toString`
+ * would compare and print the closure — two notices with the same sentence would not be equal, and
+ * a log line would show a lambda address instead of the text the user read.
+ */
+class AnkiDroidNotice(val text: String, val undo: (() -> Unit)? = null) {
+    override fun toString(): String = "AnkiDroidNotice(text=$text)"
+}
 
 /**
  * Sends a card now and, when it cannot, keeps it for later.
@@ -48,18 +57,18 @@ class AnkiDroidSender(
         val card = queued.card
         val result = try {
             deliver(card.note, deck, model)
-        } catch (e: AnkiDroidException) {
-            // A missing field is a note type the user has to fix; retrying it unchanged would fail
-            // forever. Everything else is kept, because the provider may be available next time.
-            if (e.failure == AnkiDroidFailure.MISSING_FIELD) {
-                queue.remove(card.id)
-                return AnkiDroidOutcome.Failed(e.failure)
-            }
-            queue.markFailed(card.id, e.message.orEmpty())
-            return AnkiDroidOutcome.Queued(e.failure)
+        } catch (e: CancellationException) {
+            // A cancelled coroutine is not a card the provider refused: rethrowing keeps the
+            // cancellation alive, and the card stays in the queue for the next run.
+            throw e
         } catch (e: Exception) {
-            queue.markFailed(card.id, e.message.orEmpty())
-            return AnkiDroidOutcome.Queued(AnkiDroidFailure.INSERT_FAILED)
+            val failure = keepOrDrop(card.id, e)
+            // Only a note type that can never fit is dropped; anything else is kept for later.
+            return if (failure == AnkiDroidFailure.MISSING_FIELD) {
+                AnkiDroidOutcome.Failed(failure)
+            } else {
+                AnkiDroidOutcome.Queued(failure)
+            }
         }
         // The card is in AnkiDroid: rewriting the queue cannot un-add it, so it must not turn the
         // result into «guardado», and `remove` reports a failed rewrite instead of throwing. A card
@@ -73,20 +82,50 @@ class AnkiDroidSender(
     fun retryQueued(): Int = queue.pending().count { entry ->
         val result = try {
             deliver(entry.note, entry.deck, entry.model)
-        } catch (e: AnkiDroidException) {
-            if (e.failure == AnkiDroidFailure.MISSING_FIELD) queue.remove(entry.id)
-            else queue.markFailed(entry.id, e.message.orEmpty())
-            return@count false
+        } catch (e: CancellationException) {
+            // Same as `send`: a cancelled retry leaves the card waiting, with no made-up failure.
+            throw e
         } catch (e: Exception) {
-            queue.markFailed(entry.id, e.message.orEmpty())
+            keepOrDrop(entry.id, e)
             return@count false
         }
         queue.remove(entry.id)
         !result.duplicate
     }
 
+    /**
+     * Applies the queue's policy to a card that did not arrive, and returns why.
+     *
+     * A missing field is a note type the user has to fix; retrying it unchanged would fail forever,
+     * so that card is dropped. Everything else is kept, because the provider may be available next
+     * time. Cancellation never reaches here: the callers rethrow it before this point.
+     */
+    private fun keepOrDrop(cardId: String, e: Exception): AnkiDroidFailure = when {
+        e !is AnkiDroidException -> {
+            queue.markFailed(cardId, e.message.orEmpty())
+            AnkiDroidFailure.INSERT_FAILED
+        }
+        e.failure == AnkiDroidFailure.MISSING_FIELD -> {
+            queue.remove(cardId)
+            e.failure
+        }
+        else -> {
+            queue.markFailed(cardId, e.message.orEmpty())
+            e.failure
+        }
+    }
+
     /** The «Desfazer» of a card that went to AnkiDroid; false when the provider refused. */
-    fun undo(noteId: Long): Boolean = runCatching { removeNote(noteId) }.isSuccess
+    fun undo(noteId: Long): Boolean = try {
+        removeNote(noteId)
+        true
+    } catch (e: CancellationException) {
+        // A cancelled coroutine is not a refused card: swallowing it here would keep the work
+        // alive after the panel is gone.
+        throw e
+    } catch (e: Exception) {
+        false
+    }
 
     private companion object {
         /** Where the cards wait, beside the settings, so a backup carries both. */

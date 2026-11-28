@@ -1,5 +1,6 @@
 package dev.yabai.ocr.desktop
 
+import dev.yabai.ocr.desktop.i18n.DesktopStrings
 import java.awt.Rectangle
 import java.awt.image.BufferedImage
 import java.io.File
@@ -65,14 +66,30 @@ class HoverCapabilityTest {
         assertTrue(hoverBackendLabel(HoverBackendKind.GNOME).contains("GNOME"))
     }
 
-    /** R57: the hover answers with dictionaries, so it says so instead of coming up empty. */
+    /**
+     * R57: the hover answers with dictionaries, so it says so instead of coming up empty.
+     *
+     * Both languages are pinned here: the refusal follows the language chosen in the app, not the
+     * machine's locale, so a test that read the system language would pass or fail with the host.
+     */
     @Test
     fun `hover refuses to start with no dictionary and says why`() {
-        val refusal = hoverDictionaryRefusal(emptyList())
-
-        assertNotNull("the hover would start with nothing to answer with", refusal)
-        assertTrue(refusal!!.contains("dicionário"))
         assertNull(hoverDictionaryRefusal(listOf("Jitendex")))
+
+        val previous = DesktopStrings.currentChoice
+        try {
+            DesktopStrings.updateLanguage(DesktopLanguageChoice.PT_BR)
+            val pt = hoverDictionaryRefusal(emptyList())
+            assertNotNull("the hover would start with nothing to answer with", pt)
+            assertTrue("the refusal does not name the dictionary: $pt", pt!!.contains("dicionário"))
+
+            DesktopStrings.updateLanguage(DesktopLanguageChoice.EN_US)
+            val en = hoverDictionaryRefusal(emptyList())
+            assertNotNull("the hover would start with nothing to answer with", en)
+            assertTrue("the refusal does not name the dictionary: $en", en!!.contains("dictionary"))
+        } finally {
+            DesktopStrings.updateLanguage(previous)
+        }
     }
 
     /** The refusal is only a notice if turning the switch on actually asks the question. */
