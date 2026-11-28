@@ -40,6 +40,19 @@ class AnkiDroidSenderTest {
     private val note = AnkiNote(mapOf(AnkiFields.WORD to "食べる"))
 
     @Test
+    fun `only a missing direct path offers the text fallback`() {
+        assertTrue(AnkiDroidOutcome.Queued(AnkiDroidFailure.NOT_INSTALLED).needsFallback)
+        assertTrue(AnkiDroidOutcome.Queued(AnkiDroidFailure.PERMISSION).needsFallback)
+        assertTrue(AnkiDroidOutcome.Queued(AnkiDroidFailure.API_DISABLED).needsFallback)
+        assertFalse("a duplicate is AnkiDroid answering", AnkiDroidOutcome.Duplicate.needsFallback)
+        assertFalse("a card that arrived needs no way out", AnkiDroidOutcome.Added(1).needsFallback)
+        assertFalse(
+            "a failed insert is the provider answering",
+            AnkiDroidOutcome.Queued(AnkiDroidFailure.INSERT_FAILED).needsFallback,
+        )
+    }
+
+    @Test
     fun `a card that arrived leaves the queue`() {
         val queue = newQueue()
         val sender = AnkiDroidSender(

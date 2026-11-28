@@ -21,15 +21,28 @@ internal fun sendToAnki(
     settings: DesktopSettings,
     note: AnkiNote,
     sender: AnkiSender = AnkiSender(settings),
+    /**
+     * The TSV way out of an AnkiConnect that is not answering (A8): the path the card was written to,
+     * or null when the file could not be written. Injected so the tests write a temporary file
+     * instead of the user's folder, the clipboard and a file manager.
+     */
+    fallback: (AnkiNote) -> String? = { AnkiTsvFile.export(it) },
 ): AnkiPanelNotice {
     val result = sender.send(note)
     return when (result.status) {
         AnkiSendStatus.ADDED -> AnkiPanelNotice(DesktopStrings.ankiAdded(result.deck), result.noteId)
         AnkiSendStatus.ALREADY_IN_ANKI -> AnkiPanelNotice(DesktopStrings.ankiAlreadyThere)
-        AnkiSendStatus.QUEUED -> AnkiPanelNotice(DesktopStrings.ankiQueued(result.detail))
-        AnkiSendStatus.NOT_SAVED -> AnkiPanelNotice(DesktopStrings.ankiNotSaved)
+        // AnkiConnect is the direct path and it is not there: the card waits in the queue **and**
+        // the same card is written where any Anki can import it, in one step. The good case is not
+        // turned into two steps, and the failure is not a dead end.
+        AnkiSendStatus.QUEUED -> AnkiPanelNotice(DesktopStrings.ankiQueued(result.detail) + written(fallback(note)))
+        AnkiSendStatus.NOT_SAVED -> AnkiPanelNotice(DesktopStrings.ankiNotSaved + written(fallback(note)))
     }
 }
+
+/** The second half of the notice, when the card also went into the `.txt`; nothing when it did not. */
+private fun written(path: String?): String =
+    if (path.isNullOrBlank()) "" else "\n" + DesktopStrings.ankiTsvSaved(path)
 
 /**
  * The card a per-word button makes.

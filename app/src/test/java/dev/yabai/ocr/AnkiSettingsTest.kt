@@ -5,6 +5,8 @@ import android.os.Looper
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import dev.yabai.ocr.anki.AnkiDroidException
+import dev.yabai.ocr.anki.AnkiDroidFailure
 import dev.yabai.ocr.anki.AnkiDroidGateway
 import dev.yabai.ocr.anki.AnkiDroidPanel
 import dev.yabai.ocr.anki.AnkiDroidSendResult
@@ -212,7 +214,75 @@ class AnkiSettingsTest {
         )
     }
 
+    /**
+     * A card AnkiDroid cannot take — no AnkiDroid, no permission, API off — still leaves the phone:
+     * the chooser opens on it and the queue keeps it for when AnkiDroid is back (A8).
+     */
+    @Test
+    fun `a card AnkiDroid cannot take goes out as text and stays queued`() {
+        val queue = AnkiQueue(File(temporary.root, "anki-queue.jsonl"))
+        val sender = AnkiDroidSender(
+            queue,
+            { _, _, _ ->
+                throw AnkiDroidException(AnkiDroidFailure.NOT_INSTALLED, "no AnkiDroid")
+            },
+            {},
+        )
+        val shared = mutableListOf<AnkiNote>()
+        val (panel, said) = panelWith(sender) { card -> shared += card; true }
+
+        panel.send(AnkiNote.word(match, "職員さんに聞いた"), label = "職員")
+
+        assertEquals("the card was not handed to the share", 1, shared.size)
+        assertEquals(
+            "the card went out without the settings' tags",
+            listOf("yabai"),
+            shared.single().tags,
+        )
+        assertEquals(context.getString(R.string.anki_shared, "職員"), said())
+        assertEquals("the card left the queue", 1, queue.pending().size)
+    }
+
+    @Test
+    fun `when nothing on the phone takes the text the panel says it was copied`() {
+        val queue = AnkiQueue(File(temporary.root, "copied-queue.jsonl"))
+        val sender = AnkiDroidSender(
+            queue,
+            { _, _, _ -> throw AnkiDroidException(AnkiDroidFailure.PERMISSION, "denied") },
+            {},
+        )
+        val (panel, said) = panelWith(sender) { false }
+
+        panel.send(AnkiNote.word(match, "職員さんに聞いた"), label = "職員")
+
+        assertEquals(context.getString(R.string.anki_copied, "職員"), said())
+    }
+
     // --- helpers -------------------------------------------------------------------------------
+
+    /** A panel over [sender] whose share is [share], and the notice it printed, blocking until it did. */
+    private fun panelWith(
+        sender: AnkiDroidSender,
+        share: (AnkiNote) -> Boolean,
+    ): Pair<AnkiDroidPanel, () -> String> {
+        val printed = CountDownLatch(1)
+        var said = ""
+        val panel = AnkiDroidPanel(
+            context,
+            CoroutineScope(Dispatchers.Unconfined),
+            { notice ->
+                said = notice.text
+                printed.countDown()
+            },
+            AppSettings(context),
+            sender,
+            share,
+        )
+        return panel to {
+            assertTrue("the panel never wrote a notice", printed.await(5, TimeUnit.SECONDS))
+            said
+        }
+    }
 
     private fun phone(): MainActivity =
         Robolectric.buildActivity(MainActivity::class.java).setup().get()

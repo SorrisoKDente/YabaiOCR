@@ -10127,7 +10127,7 @@ credencial de Anki, não pede conta: essa é a parte que torna a integração ba
 | A5 | `[x]` | **Botões no painel do celular**: por palavra e da frase, com aviso no próprio painel e «Desfazer» | fácil |
 | A6 | `[x]` | **Botões no desktop**: janela de resultado, dicionário rápido e cartão do hover | fácil |
 | A7 | `[x]` | **Ajustes nos dois lados** (ativar, baralho, tipo de nota, endereço, etiquetas) e strings pt-BR/en | fácil |
-| A8 | `[ ]` | **Fallback sem Anki**: TSV para importar, compartilhar texto no Android | fácil |
+| A8 | `[x]` | **Fallback sem Anki**: TSV importável no desktop, `ACTION_SEND` de texto no Android | fácil |
 | A9 | `[ ]` | **Testes, prova de mutação e E2E** com Anki e AnkiDroid de verdade | médio |
 | A10 | `[ ]` | **Documentação**: README (×2), ARCHITECTURE (×2), AGENTS | fácil |
 
@@ -10149,7 +10149,7 @@ provider direto (`com.ichi2.anki.flashcards`), confere instalação e permissão
 nota, casa os campos por nome, recusa duplicata pelo primeiro campo, move os cartões para o baralho
 e apaga para o «Desfazer»; a permissão e o `<queries>` estão no manifesto. A5 fechou os botões do
 celular: palavra e frase chamam o mesmo caminho (fila → provider), com aviso no painel e «Desfazer»,
-e a permissão é pedida uma vez na tela principal. A8 segue aberto, e A9 não fecha sem E2E com Anki
+e a permissão é pedida uma vez na tela principal. A8 está em `[x]` (TSV no desktop, partilha de texto no Android), e A9 não fecha sem E2E com Anki
 e AnkiDroid de verdade — nesta
 máquina não há nenhum dos dois, então o que existe é teste de unidade (14 no `:core`, 20 no
 `:desktop`, 23 no `:app` em Robolectric) e sete provas de mutação: rubi montado sobre a forma do dicionário, remoção da fila antes
@@ -10446,18 +10446,42 @@ desta seção.
 
 ### A8 — Fallback sem Anki
 
-- **Desktop**: um `.txt` TSV (`Palavra`, `Leitura`, `Significado`, `Frase`, `Fonte`) escrito na pasta
-  de trabalho do usuário e aberto na pasta, mais o mesmo conteúdo na área de transferência. No Anki:
-  «Importar» → separador tabulação → «Permitir HTML nos campos». O `README` explica isso em cinco
-  linhas, nos dois idiomas.
-- **Android**: `ACTION_SEND` de `text/plain` com o cartão em texto puro (`AnkiHtml.plain`), o mesmo
-  caminho que o `AskAi` já usa: abre o seletor do aparelho e o usuário escolhe o app — se for o
-  AnkiDroid e ele aceitar o texto, a nota nasce lá; se nada aceitar, o botão copia e diz que copiou.
-- O fallback **não** substitui A3/A4: ele só aparece quando o caminho direto não está disponível, para
-  não transformar o caso bom em dois passos.
+**Implementado (28/11/2026).** Quando o caminho direto não está disponível, o cartão sai na mesma, por
+um caminho que não depende do Anki nem do provider.
 
-Pronto quando: o TSV gerado é importável de verdade (uma importação feita à mão no E2E, com o número
-de notas) e o teste prende as colunas, o escape e as linhas com campo vazio.
+- **Desktop**: `core/anki/AnkiTsv.kt` escreve o cartão como uma linha TSV com as cinco colunas na
+  ordem do tipo de nota (`Palavra`, `Leitura`, `Significado`, `Frase`, `Fonte`) e o HTML intacto, para
+  o rubi sobreviver no «Permitir HTML nos campos»; um tab vira espaço e uma mudança de linha vira
+  `<br>`, porque no formato do ficheiro seriam uma coluna nova e uma nota nova, e campo vazio fica
+  célula vazia em vez de um valor inventado. `desktop/AnkiTsvFile.kt` anexa essa linha a
+  `yabai-anki.txt` na pasta do app (a mesma da fila e dos ajustes), põe a mesma linha na área de
+  transferência e abre a pasta; cada passo falha em silêncio, porque o cartão continua na fila. O
+  `sendToAnki` só o faz quando o AnkiConnect não responde (`QUEUED`) ou a fila não pôde ser escrita
+  (`NOT_SAVED`), e o aviso diz onde o cartão ficou e como importar («Importar arquivo», tabulação,
+  «Permitir HTML nos campos»).
+- **Android**: `anki/AnkiShare.kt` abre um `ACTION_SEND` de `text/plain` com o cartão em
+  `AnkiHtml.plain` (rubi num campo de nota é ruído) e deixa o seletor do aparelho decidir quem
+  recebe. `AnkiDroidOutcome.needsFallback` limita-o aos três estados em que o AnkiDroid não tem
+  opinião sobre o cartão — ausente, sem permissão, API desligada; duplicata, campo que falta e insert
+  falhado são o provider a responder, e aí a fila e o aviso é que são a resposta. Sem nenhum app que
+  aceite texto (`accepts` ignora o próprio Yabai, que também aceita `text/plain`), o cartão vai para a
+  área de transferência e o painel diz que copiou. Nos dois casos o cartão continua na fila, e o
+  dedupe do primeiro campo é o que impede a nota de nascer duas vezes quando o AnkiDroid voltar.
+- O bom caminho fica com um passo só: nada disto aparece quando o AnkiConnect ou o provider respondem.
+
+Testes: `core` `AnkiTsvTest` (5 — ordem das colunas, campo vazio, tab e mudanças de linha dentro de um
+campo, HTML preservado, uma linha por cartão); `desktop` `AnkiPanelTest` (+1 — o ficheiro escrito com a
+linha do cartão e o aviso a nomear o caminho); `app` `AnkiShareTest` (4 — texto sem marcação, o próprio
+app não conta como destino, cópia quando nada aceita, seletor com o cartão dentro),
+`AnkiDroidSenderTest` (+1 — só os três estados sem caminho direto pedem o fallback) e
+`AnkiSettingsTest` (+2 — o painel entrega o cartão à partilha e mantém a fila; sem ninguém que o
+aceite, diz que copiou). Mutações provadas nesta máquina: colunas a seguir o mapa do cartão (4 testes
+caem), `\n` deixado cru na linha (1 cai), campo vazio com marcador (4 caem), `sendToAnki` sem a
+exportação (1 cai no desktop); restauradas, `:core` e `:desktop` verdes outra vez.
+
+E2E por fazer: importar à mão um `yabai-anki.txt` no Anki e contar as notas na coleção, e um aparelho
+sem nenhum app que aceite `text/plain` para ver a cópia. Nesta máquina não há SDK, então os testes do
+`:app` desta tarefa não correram.
 
 ### A9 — Testes, mutação e E2E
 

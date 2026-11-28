@@ -182,6 +182,12 @@ sends a card to AnkiDroid; when the card was added, the notice in the panel undo
 that cannot be sent waits in a queue. AnkiDroid must be installed; the app asks for its permission
 once on the main screen.
 
+**When Anki is not there.** A card that AnkiConnect could not take is also appended as a TSV row to
+`yabai-anki.txt` in `~/.yabai_ocr` and copied to the clipboard: in Anki use **Import File**, tabs as
+the separator and **Allow HTML in fields**. On the phone the card opens the system share sheet as
+plain text, so any app you pick can take it; when nothing takes text, the card goes to the clipboard
+and the panel says so.
+
 ## OCR engines
 
 | engine | runs on | internet | notes |

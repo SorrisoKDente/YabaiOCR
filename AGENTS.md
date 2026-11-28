@@ -73,7 +73,9 @@ A suíte desktop tem **656 testes** (650 executados + 6 pulados nesta máquina; 
 verificação de 27/11/2026. A seção «Anki» do celular (A7, 28/11/2026) acrescentou testes ao `:app`
 (`AnkiSettingsTest` novo e quatro casos em `AnkiDroidGatewayTest`), mas a contagem do `:app` fica
 **por confirmar**: ela só se mede no ambiente com SDK, e nenhum teste do `:app` correu na máquina
-onde a seção foi escrita. Não copie números daqui para outro sítio sem os medir. Se os números mudarem,
+onde a seção foi escrita. Não copie números daqui para outro sítio sem os medir. No A8 (28/11/2026), medidos numa máquina Linux
+com SDK ausente: `:core` **232** (206 executados + 26 pulados) e `:desktop` **660** (659 executados
++ 1 pulado), verdes; o `:app` daquela tarefa continua **por confirmar**. Se os números mudarem,
 confirme que os testes novos são intencionais e atualize ROADMAP/AGENTS.
 
 ## Teste de regressão e prova de mutação

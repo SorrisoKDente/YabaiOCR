@@ -182,8 +182,9 @@ rodam com as flags acima.
 | `DesktopSettings.kt` | `settings.properties` em `~/.yabai_ocr`: atalhos, motor, tema, dicionários, IA, tradução, Anki (ligar botões, baralho, tipo de nota, endereço, etiquetas) |
 | `SettingsWindow.kt` | a tela de Ajustes: `SettingsTopBar` (título, `LanguageMenu`, «❓ Ajuda»), `SettingsTabRow` e cinco abas (`SettingsTab`) com os cartões de cada área — Geral (aparência, renderizador, monitor, inicialização, Linux, KDE), Atalhos, Leitura (motor + download do PP-OCR, hover, resultado, tradução, IA), Dicionários e Sobre; `TabColumn` é o corpo rolável comum |
 | `ResultWindow.kt` | painel de resultado: texto editável, imagem, botões (copiar, IA, Anki, recortar); «＋ Anki» manda a frase e cada cartão de dicionário tem o seu, com aviso de enviado/guardado e «Desfazer» |
-| `AnkiPanel.kt` | o caminho único dos três painéis para o Anki: `sendToAnki` (cartão → fila → cliente → texto do aviso, com o baralho resolvido, incluindo o `NOT_SAVED` de quando a fila não pôde ser gravada) e `wordNote` (cartão por palavra, com a frase vazia porque o dicionário rápido e o hover não têm frase) |
+| `AnkiPanel.kt` | o caminho único dos três painéis para o Anki: `sendToAnki` (cartão → fila → cliente → texto do aviso, com o baralho resolvido, incluindo o `NOT_SAVED` de quando a fila não pôde ser gravada) e `wordNote` (cartão por palavra, com a frase vazia porque o dicionário rápido e o hover não têm frase); quando a entrega falha, o cartão vai também em TSV pelo `AnkiTsvFile`, com o caminho no aviso |
 | `DictionaryMatchText.kt` | a linha «forma lida → verbete · forma antiga» que o hover e o resultado desenham (R46e) |
+| `AnkiTsvFile.kt` | o fallback do A8 quando o AnkiConnect não responde: anexa o cartão como linha TSV (`core/anki/AnkiTsv.kt`) a `yabai-anki.txt` na pasta do app, põe a mesma linha na área de transferência e abre a pasta — cada passo falha em silêncio, porque o cartão continua na fila de qualquer forma |
 | `AnkiConnect.kt` | o add-on do Anki falado por HTTP local (`127.0.0.1:8765`): JSON legado (`version: 6`) e, quando ele responde 404/405, o JSON-RPC `/api/v1` (`api.describe`, `decks.*`, `noteTypes.*`, `notes.*`, chave em `Authorization: Bearer`), com o formato que respondeu memorizado; versão, baralho, tipo de nota, duplicata, `addNote` e `deleteNotes`; distingue add-on ausente, Anki fechado, chave recusada e duplicata em vez de devolver um erro só — duplicata só quando o `error` de `canAddNotesWithErrorDetail` diz «duplicate», porque o mesmo `false` cobre um cartão que o tipo de nota recusa; timeouts de 1 s/5 s |
 | `AnkiSender.kt` | entrega o cartão e, quando não dá, guarda-o: grava na fila **antes** da tentativa e só envia se a linha chegou ao arquivo (`AnkiQueue.enqueue` devolve `written`; sem ela o desfecho é `NOT_SAVED`, nunca «guardado»), remove só depois do `addNote` confirmado — ou quando o Anki diz que já tem o cartão, que vira «já está no Anki» —, marca o motivo da falha e reenvia o que ficou; recusa que não é duplicata fica na fila com o texto do add-on |
 | `ReleaseNotesWindow.kt` | preview em Markdown das notas do release do GitHub, aberto em Ajustes → Sobre |
@@ -352,8 +353,9 @@ valem destaque:
 | `ai/AskAi.kt` | monta a pergunta e abre o app de IA escolhido |
 | `translate/OfflineTranslator.kt` | tradução offline com ML Kit |
 | `anki/AnkiDroidGateway.kt` | o cliente do provider do AnkiDroid (A4): instalação e permissão, baralho e tipo `Yabai` criados quando faltam, campos casados pelo nome, duplicata pelo primeiro campo antes de criar baralho/tipo, inserção com os cartões movidos para o baralho (a nota é apagada se o cartão não se mover) e remoção para o «Desfazer»; fala `content://com.ichi2.anki.flashcards` direto, sem dependência (o `<queries>` e a permissão estão no manifesto) |
+| `anki/AnkiShare.kt` | o fallback do A8 no Android: `ACTION_SEND` de `text/plain` com o cartão em `AnkiHtml.plain` e o seletor do aparelho (o próprio Yabai não conta como destino), mais a cópia para a área de transferência quando nada aceita texto |
 | `anki/AnkiDroidSender.kt` | a fila do Android (A5): escreve o cartão antes de tentar o provider e só envia se a linha chegou ao arquivo (`AnkiQueue.enqueue` devolve `written`; sem ela o desfecho é `NOT_SAVED`, nunca «guardado»), remove no sucesso/duplicata (a remoção fica fora do `try` do envio — um cartão que já entrou não vira «guardado» só porque reescrever a fila falhou), guarda com o motivo quando o AnkiDroid está indisponível e descarta o que o tipo de nota não aceita; também é o retry e o undo, e traduz cada desfecho para o texto do painel |
-| `anki/AnkiDroidPanel.kt` | o caminho único do painel para o AnkiDroid (A5/A7): lê o destino dos ajustes a cada envio (baralho, tipo de nota e etiquetas extras), envia fora da main thread, mostra o aviso no painel e liga o «Desfazer» ao provider |
+| `anki/AnkiDroidPanel.kt` | o caminho único do painel para o AnkiDroid (A5/A7): lê o destino dos ajustes a cada envio (baralho, tipo de nota e etiquetas extras), envia fora da main thread, mostra o aviso no painel e liga o «Desfazer» ao provider; quando o caminho direto não existe (`needsFallback`), entrega o cartão ao `AnkiShare` em vez do aviso da fila, que continua a guardar o cartão |
 
 ### Recursos
 
@@ -431,6 +433,8 @@ MainActivity/service → MediaProjection captura
 ```
 painel «＋ Anki» (palavra ou frase) → AnkiDroidPanel → AnkiDroidSender (fila antes da tentativa)
         → AnkiDroidGateway (provider) → aviso no próprio painel, com «Desfazer»
+        ↳ sem caminho direto (ausente, sem permissão, API desligada) → AnkiShare (ACTION_SEND)
+          → seletor do aparelho; nada aceita = cópia para a área de transferência, e a fila guarda o cartão
         → falha: o cartão fica na fila e é retentado quando o serviço sobe
 ```
 

@@ -24,6 +24,8 @@ class AnkiDroidPanel(
     private val settings: AppSettings = AppSettings(context),
     /** The queue and the provider, injected so the destination rules are tested without either. */
     private val sender: AnkiDroidSender = AnkiDroidSender(context.applicationContext),
+    /** Hands a card AnkiDroid cannot take to any app that takes text (A8); injected for the test. */
+    private val share: (AnkiNote) -> Boolean = { AnkiShare.send(context.applicationContext, it) },
 ) {
     private val appContext = context.applicationContext
 
@@ -42,8 +44,22 @@ class AnkiDroidPanel(
             val outcome = withContext(Dispatchers.IO) {
                 sender.send(card, deck, settings.ankiModel)
             }
-            show(outcome.notice(appContext, label, deck) { noteId -> undo(noteId) })
+            // A card the direct path could not take still goes out: the chooser opens on it, and the
+            // queue keeps it for when AnkiDroid is back.
+            val notice = if (outcome.needsFallback) {
+                fallback(card, label)
+            } else {
+                outcome.notice(appContext, label, deck) { noteId -> undo(noteId) }
+            }
+            show(notice)
         }
+    }
+
+    /** [card] as text for whichever app answers, or on the clipboard when none does (A8). */
+    private fun fallback(card: AnkiNote, label: String): AnkiDroidNotice {
+        val shared = share(card)
+        if (!shared) AnkiShare.copy(appContext, card)
+        return fallbackNotice(appContext, label, shared)
     }
 
     /** Retries the queue when a service starts; no notice, because no panel may be open. */

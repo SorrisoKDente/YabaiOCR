@@ -163,6 +163,27 @@ fun AnkiDroidOutcome.notice(
     )
 }
 
+/**
+ * Whether the direct path is missing, rather than the card being refused (A8).
+ *
+ * These three are the states where AnkiDroid has no opinion about the card — it is not installed, the
+ * permission was not given, or its API is switched off — so handing the card to any app as text is a
+ * way out. A duplicate, a missing field or a failed insert is AnkiDroid answering, and there the
+ * queue and the notice are the answer.
+ */
+val AnkiDroidOutcome.needsFallback: Boolean
+    get() = this is AnkiDroidOutcome.Queued &&
+        failure in setOf(
+            AnkiDroidFailure.NOT_INSTALLED,
+            AnkiDroidFailure.PERMISSION,
+            AnkiDroidFailure.API_DISABLED,
+        )
+
+/** The notice for a card that left as text (A8): through the chooser, or onto the clipboard. */
+fun fallbackNotice(context: Context, label: String, shared: Boolean): AnkiDroidNotice = AnkiDroidNotice(
+    context.getString(if (shared) R.string.anki_shared else R.string.anki_copied, label),
+)
+
 private fun reason(context: Context, failure: AnkiDroidFailure): String = context.getString(
     when (failure) {
         AnkiDroidFailure.NOT_INSTALLED -> R.string.anki_reason_not_installed

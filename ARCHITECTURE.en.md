@@ -183,8 +183,9 @@ flags above.
 | `DesktopSettings.kt` | `settings.properties` in `~/.yabai_ocr`: shortcuts, engine, theme, dictionaries, AI, translation, Anki (buttons on, deck, note type, address, tags) |
 | `SettingsWindow.kt` | the Settings screen: `SettingsTopBar` (title, `LanguageMenu`, «❓ Help»), `SettingsTabRow` and five tabs (`SettingsTab`) with each area's cards — General (appearance, renderer, monitor, startup, Linux, KDE), Shortcuts, Reading (engine + PP-OCR download, hover, result, translation, AI), Dictionaries and About; `TabColumn` is the shared scrollable body |
 | `ResultWindow.kt` | result panel: editable text, image, buttons (copy, AI, Anki, crop); «＋ Anki» sends the sentence and every dictionary card has its own, with sent/queued notice and «Undo» |
-| `AnkiPanel.kt` | the one path the three panels take to Anki: `sendToAnki` (card → queue → client → notice text, with the resolved deck, including the `NOT_SAVED` case where the queue file could not be written) and `wordNote` (the per-word card, with an empty sentence because the quick dictionary and the hover have none) |
+| `AnkiPanel.kt` | the one path the three panels take to Anki: `sendToAnki` (card → queue → client → notice text, with the resolved deck, including the `NOT_SAVED` case where the queue file could not be written) and `wordNote` (the per-word card, with an empty sentence because the quick dictionary and the hover have none); when delivery fails, the card also goes out as TSV through `AnkiTsvFile`, with the path in the notice |
 | `DictionaryMatchText.kt` | the «read form → entry · old form» line the hover and the result draw (R46e) |
+| `AnkiTsvFile.kt` | the A8 fallback when AnkiConnect does not answer: appends the card as a TSV row (`core/anki/AnkiTsv.kt`) to `yabai-anki.txt` in the app's folder, puts the same row on the clipboard and opens the folder — every step fails quietly, because the card is in the queue either way |
 | `AnkiConnect.kt` | the Anki add-on spoken over local HTTP (`127.0.0.1:8765`): legacy JSON (`version: 6`) and, when that answers 404/405, the `/api/v1` JSON-RPC (`api.describe`, `decks.*`, `noteTypes.*`, `notes.*`, key in `Authorization: Bearer`), remembering the format that answered; version, deck, note type, duplicate, `addNote` and `deleteNotes`; tells a missing add-on, a closed Anki, a refused key and a duplicate apart instead of returning one error — a duplicate only when `canAddNotesWithErrorDetail` says «duplicate», since the same `false` also covers a card the note type refuses; 1 s/5 s timeouts |
 | `AnkiSender.kt` | delivers the card and, when it cannot, keeps it: writes to the queue **before** the attempt and sends only when the line reached the file (`AnkiQueue.enqueue` returns `written`; without it the outcome is `NOT_SAVED`, never «saved»), removes it only after `addNote` confirmed — or when Anki says it already has the card, which becomes «already in Anki» —, records why it failed and resends what is left; a refusal that is not a duplicate stays queued with the add-on's words |
 | `ReleaseNotesWindow.kt` | Markdown preview of the GitHub release notes, opened from Settings → About |
@@ -355,8 +356,9 @@ worth knowing:
 | `ai/AskAi.kt` | builds the question and opens the chosen AI app |
 | `translate/OfflineTranslator.kt` | offline translation with ML Kit |
 | `anki/AnkiDroidGateway.kt` | the AnkiDroid provider client (A4): install and permission, deck and `Yabai` note type created when missing, fields matched by name, duplicate by first field before creating a deck/note type, insertion with the cards moved to the deck (the note is removed if the card cannot move), and removal for «Undo»; speaks `content://com.ichi2.anki.flashcards` directly, with no dependency (the `<queries>` and permission live in the manifest) |
+| `anki/AnkiShare.kt` | the A8 fallback on Android: an `ACTION_SEND` of `text/plain` with the card as `AnkiHtml.plain` and the phone's chooser (Yabai itself is not counted as a destination), plus the copy to the clipboard when nothing takes text |
 | `anki/AnkiDroidSender.kt` | the Android queue (A5): writes the card before trying the provider and sends only when the line reached the file (`AnkiQueue.enqueue` returns `written`; without it the outcome is `NOT_SAVED`, never «saved»), removes it on success/duplicate (the removal sits outside the send's `try` — a card that arrived is not reported as saved just because rewriting the queue failed), keeps it with the reason when AnkiDroid is unavailable and drops what the note type cannot accept; also the retry and undo, and turns each outcome into the panel's text |
-| `anki/AnkiDroidPanel.kt` | the panel's one path to AnkiDroid (A5/A7): reads the destination from the settings on every send (deck, note type and extra tags), sends off the main thread, shows the notice in the panel and wires «Undo» to the provider |
+| `anki/AnkiDroidPanel.kt` | the panel's one path to AnkiDroid (A5/A7): reads the destination from the settings on every send (deck, note type and extra tags), sends off the main thread, shows the notice in the panel and wires «Undo» to the provider; when the direct path does not exist (`needsFallback`), hands the card to `AnkiShare` instead of the queue notice, which still keeps the card |
 
 ### Resources
 
@@ -435,6 +437,8 @@ MainActivity/service → MediaProjection capture
 ```
 «＋ Anki» in the panel (word or sentence) → AnkiDroidPanel → AnkiDroidSender (queue before the attempt)
         → AnkiDroidGateway (provider) → notice in the panel itself, with «Undo»
+        ↳ no direct path (absent, no permission, API off) → AnkiShare (ACTION_SEND)
+          → the phone's chooser; nobody takes text = clipboard copy, and the queue keeps the card
         → failure: the card stays queued and is retried when the service starts
 ```
 

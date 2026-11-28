@@ -3,6 +3,7 @@ package dev.yabai.ocr.desktop
 import dev.yabai.ocr.core.anki.AnkiFields
 import dev.yabai.ocr.core.anki.AnkiNote
 import dev.yabai.ocr.core.anki.AnkiQueue
+import dev.yabai.ocr.core.anki.AnkiTsv
 import dev.yabai.ocr.core.dict.DictionaryEntry
 import dev.yabai.ocr.core.dict.TokenMatch
 import dev.yabai.ocr.desktop.i18n.DesktopStrings
@@ -82,7 +83,7 @@ class AnkiPanelTest {
         DesktopStrings.updateLanguage(DesktopLanguageChoice.EN_US)
         val anki = FakeAnki(AnkiException(AnkiFailure.NOT_RUNNING, "AnkiConnect is not answering"))
 
-        val notice = sendToAnki(settings, wordNote(sentenceMatch()), sender(anki))
+        val notice = sendToAnki(settings, wordNote(sentenceMatch()), sender(anki)) { null }
 
         assertTrue("the panel did not say it was saved: ${notice.text}", notice.text.contains("Saved to the Anki queue"))
         assertTrue("a card that never arrived was offered an undo", notice.undoId == null)
@@ -115,7 +116,7 @@ class AnkiPanelTest {
         val anki = FakeAnki()
 
         DesktopStrings.updateLanguage(DesktopLanguageChoice.PT_BR)
-        val pt = sendToAnki(settings, wordNote(sentenceMatch()), AnkiSender(settings, unwritable) { anki })
+        val pt = sendToAnki(settings, wordNote(sentenceMatch()), AnkiSender(settings, unwritable) { anki }) { null }
         assertTrue(
             "the panel did not say the card was not added: ${pt.text}",
             pt.text.contains("Não foi adicionado ao Anki — não foi possível guardar o cartão na fila"),
@@ -123,10 +124,34 @@ class AnkiPanelTest {
         assertTrue("a card that was kept nowhere was offered an undo", pt.undoId == null)
 
         DesktopStrings.updateLanguage(DesktopLanguageChoice.EN_US)
-        val en = sendToAnki(settings, wordNote(sentenceMatch()), AnkiSender(settings, unwritable) { anki })
+        val en = sendToAnki(settings, wordNote(sentenceMatch()), AnkiSender(settings, unwritable) { anki }) { null }
         assertTrue(
             "the panel did not say the card was not added: ${en.text}",
             en.text.contains("Not added to Anki — the card could not be saved to the queue"),
+        )
+    }
+
+    @Test
+    fun `a card Anki could not take is also written as a TSV row the panel names`() {
+        DesktopStrings.updateLanguage(DesktopLanguageChoice.PT_BR)
+        val anki = FakeAnki(AnkiException(AnkiFailure.NOT_RUNNING, "AnkiConnect is not answering"))
+        val note = wordNote(sentenceMatch())
+
+        val notice = sendToAnki(settings, note, sender(anki)) { written ->
+            AnkiTsvFile.save(written, dir)?.absolutePath
+        }
+
+        val file = File(dir, AnkiTsvFile.FILE_NAME)
+        assertTrue("the TSV was not written: ${notice.text}", file.isFile)
+        assertEquals("the file is not the card's row", AnkiTsv.row(note) + "\n", file.readText())
+        assertEquals(
+            "the row does not have the five fields",
+            AnkiFields.ORDER.size,
+            AnkiTsv.row(note).split('\t').size,
+        )
+        assertTrue(
+            "the panel did not say where the card went: ${notice.text}",
+            notice.text.contains(file.absolutePath),
         )
     }
 
