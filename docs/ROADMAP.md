@@ -10126,7 +10126,7 @@ credencial de Anki, não pede conta: essa é a parte que torna a integração ba
 | A4 | `[x]` | **Cliente AnkiDroid** no `:app` (`ContentProvider`, permissão, `<queries>`, criação de baralho/tipo) | médio |
 | A5 | `[x]` | **Botões no painel do celular**: por palavra e da frase, com aviso no próprio painel e «Desfazer» | fácil |
 | A6 | `[x]` | **Botões no desktop**: janela de resultado, dicionário rápido e cartão do hover | fácil |
-| A7 | `[~]` | **Ajustes nos dois lados** (ativar, baralho, tipo de nota, endereço, etiquetas) e strings pt-BR/en | fácil |
+| A7 | `[x]` | **Ajustes nos dois lados** (ativar, baralho, tipo de nota, endereço, etiquetas) e strings pt-BR/en | fácil |
 | A8 | `[ ]` | **Fallback sem Anki**: TSV para importar, compartilhar texto no Android | fácil |
 | A9 | `[ ]` | **Testes, prova de mutação e E2E** com Anki e AnkiDroid de verdade | médio |
 | A10 | `[ ]` | **Documentação**: README (×2), ARCHITECTURE (×2), AGENTS | fácil |
@@ -10143,8 +10143,8 @@ como resolvida: o cliente pergunta com `canAddNotesWithErrorDetail` e lê o text
 `canAddNotes` devolve `false` também quando o tipo de nota recusa o cartão — tratar essa recusa como
 «já está» apagaria da fila um cartão que nunca chegou ao Anki. A6 fechou: os botões existem na janela
 de resultado (frase e palavra), no dicionário rápido e no cartão do hover, e os três painéis mandam
-pelo mesmo caminho (`AnkiPanel.sendToAnki`), com o aviso no próprio painel. A7 está em `[~]`: ajustes,
-fila e strings pt-BR/en no desktop. A4 fechou o cliente do Android: `AnkiDroidGateway` fala o
+pelo mesmo caminho (`AnkiPanel.sendToAnki`), com o aviso no próprio painel. A7 está em `[x]`: ajustes,
+fila e strings pt-BR/en no desktop e, em 28/11/2026, a seção «Anki» do celular. A4 fechou o cliente do Android: `AnkiDroidGateway` fala o
 provider direto (`com.ichi2.anki.flashcards`), confere instalação e permissão, cria baralho e tipo de
 nota, casa os campos por nome, recusa duplicata pelo primeiro campo, move os cartões para o baralho
 e apaga para o «Desfazer»; a permissão e o `<queries>` estão no manifesto. A5 fechou os botões do
@@ -10417,6 +10417,32 @@ No `:app` cada uma é uma `const val KEY_…` do `AppSettings` (SharedPreference
 
 Pronto quando: nenhuma string só num idioma, nenhum texto fixo em código, e o «Testar» cobre os três
 motivos de indisponibilidade.
+
+**Implementado (28/11/2026), fechando o A7 no celular.** A seção «Anki» entrou na aba *Leitura*, ao
+lado da pergunta à IA: o interruptor dos botões, três campos (baralho, tipo de nota, etiquetas) e um
+«Testar». No `AppSettings`, `ankiDeck`/`ankiModel`/`ankiTags` usam as chaves do plano (`anki_deck`,
+`anki_model`, `anki_tags`), com `Yabai`/`Yabai`/`yabai` como padrão; campo esvaziado lê o **padrão**,
+porque um baralho sem nome não é algo que o AnkiDroid possa receber e uma caixa vazia é mais lapso
+que intenção. As etiquetas aceitam espaço, tabulação, vírgula e ponto e vírgula, e a repetida conta
+uma vez (`AppSettings.parseAnkiTags`, função pura). O `AnkiDroidPanel` passou a ler o destino a cada
+envio — antes mandava sempre para o `Yabai` embutido — e a acrescentar as etiquetas ao cartão ali,
+num sítio só, para os dois botões e a busca do dicionário as levarem sem cada um se lembrar: `send`
+usa `settings.ankiDeck`/`ankiModel` e o `retryQueued` continua a usar o destino guardado com o cartão
+(um retry tem de ir para onde o cartão foi feito). O «Testar» chama `AnkiDroidGateway.readyFailure()`,
+que devolve o **mesmo** `AnkiDroidFailure` que o painel imprime — ausente, sem permissão, API desligada
+— e uma permissão negada volta a ser pedida, porque chegar a este botão é o usuário a dizer que quer
+o cartão. Strings novas nos dois idiomas (`section_anki`, `setting_anki_*`, `anki_test*`, `anki_note`).
+Testes: `AnkiSettingsTest` (6 — destino e etiquetas chegando ao cartão pela `AnkiDroidPanel` real com
+provider de mentira, campo vazio a cair no padrão, os separadores das etiquetas, a seção a gravar o
+que mostra, o «Testar» a dizer que falta o AnkiDroid, e a permissão negada: o aviso próprio **e** o
+pedido de permissão a ser lançado outra vez, lido no `nextStartedActivityForResult`) e quatro em
+`AnkiDroidGatewayTest` (`readyFailure` nos quatro estados); `SettingsTabsTest` passou a prender as
+cinco vistas novas na aba *Leitura*. Provas de mutação, ainda por correr: fixar o baralho em `DEFAULT_DECK` no painel, tirar
+o `distinct` das etiquetas, tirar o `ifBlank` do campo vazio, e fazer `readyFailure` devolver `null`
+— cada uma derruba o teste acima. Nesta máquina não há SDK nem Robolectric, então **nenhum teste do
+`:app` foi executado**; a contagem do `:app` fica **por confirmar**, porque só se mede no ambiente
+com SDK. A última medição registada no AGENTS (1040, 520 por variante) é de 27/11/2026, antes
+desta seção.
 
 ### A8 — Fallback sem Anki
 

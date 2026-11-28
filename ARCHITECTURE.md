@@ -353,7 +353,7 @@ valem destaque:
 | `translate/OfflineTranslator.kt` | tradução offline com ML Kit |
 | `anki/AnkiDroidGateway.kt` | o cliente do provider do AnkiDroid (A4): instalação e permissão, baralho e tipo `Yabai` criados quando faltam, campos casados pelo nome, duplicata pelo primeiro campo antes de criar baralho/tipo, inserção com os cartões movidos para o baralho (a nota é apagada se o cartão não se mover) e remoção para o «Desfazer»; fala `content://com.ichi2.anki.flashcards` direto, sem dependência (o `<queries>` e a permissão estão no manifesto) |
 | `anki/AnkiDroidSender.kt` | a fila do Android (A5): escreve o cartão antes de tentar o provider e só envia se a linha chegou ao arquivo (`AnkiQueue.enqueue` devolve `written`; sem ela o desfecho é `NOT_SAVED`, nunca «guardado»), remove no sucesso/duplicata (a remoção fica fora do `try` do envio — um cartão que já entrou não vira «guardado» só porque reescrever a fila falhou), guarda com o motivo quando o AnkiDroid está indisponível e descarta o que o tipo de nota não aceita; também é o retry e o undo, e traduz cada desfecho para o texto do painel |
-| `anki/AnkiDroidPanel.kt` | o caminho único do painel para o AnkiDroid (A5): envia fora da main thread, mostra o aviso no painel e liga o «Desfazer» ao provider |
+| `anki/AnkiDroidPanel.kt` | o caminho único do painel para o AnkiDroid (A5/A7): lê o destino dos ajustes a cada envio (baralho, tipo de nota e etiquetas extras), envia fora da main thread, mostra o aviso no painel e liga o «Desfazer» ao provider |
 
 ### Recursos
 

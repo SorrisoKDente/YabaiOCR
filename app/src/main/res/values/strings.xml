@@ -151,6 +151,17 @@
     <string name="anki_undo_description">Remover o cartão do AnkiDroid</string>
     <string name="anki_undone">Cartão removido do AnkiDroid</string>
     <string name="anki_undo_failed">Não foi possível remover o cartão do AnkiDroid</string>
+    <string name="section_anki">Anki</string>
+    <string name="setting_anki_button">Mostrar os botões «＋ Anki» no painel</string>
+    <string name="setting_anki_deck">Baralho de destino</string>
+    <string name="setting_anki_model">Tipo de nota</string>
+    <string name="setting_anki_tags">Etiquetas extras</string>
+    <string name="anki_test">Testar</string>
+    <string name="anki_test_ok">O AnkiDroid respondeu: os cartões podem ser enviados.</string>
+    <string name="anki_test_not_installed">O AnkiDroid não está instalado.</string>
+    <string name="anki_test_permission">A permissão do AnkiDroid não foi concedida.</string>
+    <string name="anki_test_api">A API do AnkiDroid está desligada (Avançado → Ativar API).</string>
+    <string name="anki_note">Os botões mandam o cartão direto para o AnkiDroid; o baralho e o tipo de nota são criados se faltarem. Sem o AnkiDroid, o cartão fica na fila e é enviado quando ele voltar.</string>
     <string name="result_translation_label">Tradução</string>
     <string name="result_dictionary_label">Dicionário</string>
     <string name="result_kanji_label">Kanji</string>

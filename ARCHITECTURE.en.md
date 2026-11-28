@@ -356,7 +356,7 @@ worth knowing:
 | `translate/OfflineTranslator.kt` | offline translation with ML Kit |
 | `anki/AnkiDroidGateway.kt` | the AnkiDroid provider client (A4): install and permission, deck and `Yabai` note type created when missing, fields matched by name, duplicate by first field before creating a deck/note type, insertion with the cards moved to the deck (the note is removed if the card cannot move), and removal for «Undo»; speaks `content://com.ichi2.anki.flashcards` directly, with no dependency (the `<queries>` and permission live in the manifest) |
 | `anki/AnkiDroidSender.kt` | the Android queue (A5): writes the card before trying the provider and sends only when the line reached the file (`AnkiQueue.enqueue` returns `written`; without it the outcome is `NOT_SAVED`, never «saved»), removes it on success/duplicate (the removal sits outside the send's `try` — a card that arrived is not reported as saved just because rewriting the queue failed), keeps it with the reason when AnkiDroid is unavailable and drops what the note type cannot accept; also the retry and undo, and turns each outcome into the panel's text |
-| `anki/AnkiDroidPanel.kt` | the panel's one path to AnkiDroid (A5): sends off the main thread, shows the notice in the panel and wires «Undo» to the provider |
+| `anki/AnkiDroidPanel.kt` | the panel's one path to AnkiDroid (A5/A7): reads the destination from the settings on every send (deck, note type and extra tags), sends off the main thread, shows the notice in the panel and wires «Undo» to the provider |
 
 ### Resources
 

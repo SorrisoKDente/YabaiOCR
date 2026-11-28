@@ -46,6 +46,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import dev.yabai.ocr.ai.AskAi
+import dev.yabai.ocr.anki.AnkiDroidFailure
 import dev.yabai.ocr.anki.AnkiDroidGateway
 import dev.yabai.ocr.core.DonationInfo
 import dev.yabai.ocr.core.ppocr.PPOcrModelDownloader
@@ -196,6 +197,7 @@ class MainActivity : AppCompatActivity() {
         bindBehaviourSwitches()
         bindTranslationAndDictionaries()
         bindAskAi()
+        bindAnki()
         bindDonation()
         requestAnkiPermissionIfNeeded()
 
@@ -962,6 +964,60 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnAiApp).setOnClickListener { chooseAiApp() }
         refreshAiApp()
+    }
+
+    /**
+     * The AnkiDroid half of the panel (A7): whether the buttons are offered, where the card goes and
+     * what it carries, plus a «Testar» that names what is missing.
+     *
+     * The three fields are written as they are typed, like the AI question: this is not a form with
+     * a submit button, and the panel can be used for a long time before anyone comes back here.
+     */
+    private fun bindAnki() {
+        val showAnki = findViewById<CheckBox>(R.id.checkShowAnki).apply {
+            isChecked = settings.showAnkiButton
+        }
+        showAnki.setOnCheckedChangeListener { _, checked -> settings.showAnkiButton = checked }
+
+        ankiField(R.id.editAnkiDeck, AppSettings.ANKI_DEFAULT_DECK, settings.ankiDeck) {
+            settings.ankiDeck = it
+        }
+        ankiField(R.id.editAnkiModel, AppSettings.ANKI_DEFAULT_MODEL, settings.ankiModel) {
+            settings.ankiModel = it
+        }
+        ankiField(R.id.editAnkiTags, AppSettings.ANKI_DEFAULT_TAGS, settings.ankiTags) {
+            settings.ankiTags = it
+        }
+
+        findViewById<Button>(R.id.btnAnkiTest).setOnClickListener { testAnkiDroid() }
+    }
+
+    /** One of the three Anki fields: shows what is stored, suggests the default, writes as typed. */
+    private fun ankiField(id: Int, defaultHint: String, value: String, write: (String) -> Unit) {
+        findViewById<EditText>(id).apply {
+            hint = defaultHint
+            setText(value)
+        }.doAfterTextChanged { write(it?.toString().orEmpty()) }
+    }
+
+    /**
+     * What stands between this phone and a card in AnkiDroid, in the same words the panel uses.
+     *
+     * A missing permission asks again: the denial was respected the first time, and coming to this
+     * button is the user saying they want the card. Anything else is said and left alone — there is
+     * nothing this screen can do about an AnkiDroid that is absent or an API that is off.
+     */
+    private fun testAnkiDroid() {
+        when (AnkiDroidGateway(this).readyFailure()) {
+            null -> toast(getString(R.string.anki_test_ok))
+            AnkiDroidFailure.NOT_INSTALLED -> toast(getString(R.string.anki_test_not_installed))
+            AnkiDroidFailure.PERMISSION -> {
+                toast(getString(R.string.anki_test_permission))
+                ankiPermissionLauncher.launch(AnkiDroidGateway.PERMISSION)
+            }
+
+            AnkiDroidFailure.API_DISABLED -> toast(getString(R.string.anki_test_api))
+        }
     }
 
     /** The choice, named as the phone names it; a package that is gone reads as «no choice». */

@@ -258,12 +258,35 @@ class AppSettings(context: Context) {
     /**
      * Show the «＋ Anki» buttons in the panel (A5).
      *
-     * On by default on the phone; the settings switch arrives with A7. A card that cannot be sent
-     * now stays in the queue instead of being lost.
+     * On by default on the phone. A card that cannot be sent now stays in the queue instead of
+     * being lost.
      */
     var showAnkiButton: Boolean
         get() = prefs.getBoolean(KEY_SHOW_ANKI_BUTTON, true)
         set(value) = prefs.edit { putBoolean(KEY_SHOW_ANKI_BUTTON, value) }
+
+    /**
+     * The deck a card is sent to (A7).
+     *
+     * A blank field reads as the default: a deck with no name is not something AnkiDroid can be
+     * asked for, and an empty box is far more likely to be a slip than an intention.
+     */
+    var ankiDeck: String
+        get() = prefs.getString(KEY_ANKI_DECK, null)?.trim()?.ifBlank { null } ?: ANKI_DEFAULT_DECK
+        set(value) = prefs.edit { putString(KEY_ANKI_DECK, value.trim()) }
+
+    /** The note type a card is sent as (A7); blank reads as [ANKI_DEFAULT_MODEL]. */
+    var ankiModel: String
+        get() = prefs.getString(KEY_ANKI_MODEL, null)?.trim()?.ifBlank { null } ?: ANKI_DEFAULT_MODEL
+        set(value) = prefs.edit { putString(KEY_ANKI_MODEL, value.trim()) }
+
+    /** Extra tags written with the card (A7), typed the way the user thinks of them. */
+    var ankiTags: String
+        get() = prefs.getString(KEY_ANKI_TAGS, null) ?: ANKI_DEFAULT_TAGS
+        set(value) = prefs.edit { putString(KEY_ANKI_TAGS, value) }
+
+    /** [ankiTags] as Anki takes them: split on any separator, without repeats. */
+    val ankiTagList: List<String> get() = parseAnkiTags(ankiTags)
 
     /**
      * Whether the AnkiDroid permission was already asked once. It is asked from the main screen, not
@@ -403,6 +426,21 @@ class AppSettings(context: Context) {
          */
         const val DEFAULT_MAX_DIMENSION = 1600
 
+        /** What a card carries when nothing was chosen: the same names the desktop uses (A7). */
+        const val ANKI_DEFAULT_DECK = "Yabai"
+        const val ANKI_DEFAULT_MODEL = "Yabai"
+        const val ANKI_DEFAULT_TAGS = "yabai"
+
+        /**
+         * Tags as Anki files them: spaces, tabs, commas and semicolons all separate, and the same
+         * tag typed twice is one tag. Pure, so the rule is held down without a settings file.
+         */
+        fun parseAnkiTags(raw: String): List<String> = raw
+            .split(',', ';', ' ', '\t')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+
         private const val KEY_ENGINE = "engine"
         private const val KEY_ENGINE_PRIORITY = "engine_priority"
         private const val KEY_APP_LANGUAGE = "app_language"
@@ -428,6 +466,9 @@ class AppSettings(context: Context) {
         private const val KEY_SHOW_IMAGE = "show_image"
         private const val KEY_SHOW_AI_BUTTON = "show_ai_button"
         private const val KEY_SHOW_ANKI_BUTTON = "show_anki_button"
+        private const val KEY_ANKI_DECK = "anki_deck"
+        private const val KEY_ANKI_MODEL = "anki_model"
+        private const val KEY_ANKI_TAGS = "anki_tags"
         private const val KEY_ANKI_PERMISSION_ASKED = "anki_permission_asked"
         private const val KEY_AI_PROMPT = "ai_prompt"
         private const val KEY_AI_PACKAGE = "ai_package"

@@ -51,7 +51,28 @@ class AnkiDroidGateway(
 
     /** Whether the user granted `com.ichi2.anki.permission.READ_WRITE_DATABASE`. */
     fun hasPermission(): Boolean =
-        context.checkSelfPermission(AnkiDroidContract.PERMISSION) == PackageManager.PERMISSION_GRANTED
+        context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
+
+    /**
+     * A7's «Testar»: null when a card can be sent right now, or the reason it cannot.
+     *
+     * The answer is the same [AnkiDroidFailure] the panel prints, so the settings screen and the
+     * panel cannot call one state of the provider by two different names. The deck list is the
+     * cheapest question that proves the API is on, and it reads nothing the send does not read.
+     */
+    fun readyFailure(): AnkiDroidFailure? = try {
+        requireReady()
+        val decks = provider {
+            resolver.query(decksUri, arrayOf(AnkiDroidContract.DECK_ID), null, null, null)
+        }
+        // An AnkiDroid whose «Advanced → AnkiDroid API» is off answers nothing at all.
+        if (decks == null) AnkiDroidFailure.API_DISABLED else {
+            decks.close()
+            null
+        }
+    } catch (e: AnkiDroidException) {
+        e.failure
+    }
 
     /**
      * Adds [note] to [deckName], creating the deck and the `Yabai` note type when they are missing.
@@ -326,8 +347,12 @@ class AnkiDroidGateway(
         const val DEFAULT_DECK = "Yabai"
         const val DEFAULT_MODEL = "Yabai"
 
-        /** What an Activity requests before the first card (A5); the manifest declares it. */
-        const val PERMISSION = AnkiDroidContract.PERMISSION
+        /**
+         * What an Activity requests before the first card (A5); the manifest declares the same
+         * string. It lives here, and not in [AnkiDroidContract], so the string has one name: it is
+         * the app's permission, not a column of the provider.
+         */
+        const val PERMISSION = "com.ichi2.anki.permission.READ_WRITE_DATABASE"
 
         private const val CSS = ".card { font-family: arial; font-size: 20px; text-align: left; }"
     }
@@ -345,7 +370,6 @@ private data class AnkiDroidModel(val id: Long, val fields: List<String>)
  */
 object AnkiDroidContract {
     const val AUTHORITY = "com.ichi2.anki.flashcards"
-    const val PERMISSION = "com.ichi2.anki.permission.READ_WRITE_DATABASE"
     const val FIELD_SEPARATOR = "\u001f"
 
     const val DECK_ID = "deck_id"

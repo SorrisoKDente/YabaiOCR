@@ -151,6 +151,17 @@
     <string name="anki_undo_description">Remove the card from AnkiDroid</string>
     <string name="anki_undone">Card removed from AnkiDroid</string>
     <string name="anki_undo_failed">Could not remove the card from AnkiDroid</string>
+    <string name="section_anki">Anki</string>
+    <string name="setting_anki_button">Show the «＋ Anki» buttons in the panel</string>
+    <string name="setting_anki_deck">Destination deck</string>
+    <string name="setting_anki_model">Note type</string>
+    <string name="setting_anki_tags">Extra tags</string>
+    <string name="anki_test">Test</string>
+    <string name="anki_test_ok">AnkiDroid answered: cards can be sent.</string>
+    <string name="anki_test_not_installed">AnkiDroid is not installed.</string>
+    <string name="anki_test_permission">The AnkiDroid permission was not granted.</string>
+    <string name="anki_test_api">AnkiDroid\'s API is off (Advanced → Enable API).</string>
+    <string name="anki_note">The buttons send the card straight to AnkiDroid; the deck and the note type are created when missing. Without AnkiDroid, the card waits in the queue and is sent when it is back.</string>
     <string name="result_translation_label">Translation</string>
     <string name="result_dictionary_label">Dictionary</string>
     <string name="result_kanji_label">Kanji</string>

@@ -1,18 +1,13 @@
 package dev.yabai.ocr.anki
 
 import android.app.Application
-import android.content.ContentProvider
-import android.content.ContentValues
 import android.content.Context
-import android.content.pm.ProviderInfo
-import android.database.Cursor
-import android.database.MatrixCursor
-import android.net.Uri
 import dev.yabai.ocr.core.anki.AnkiFields
 import dev.yabai.ocr.core.anki.AnkiNote
 import dev.yabai.ocr.core.anki.AnkiTemplate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,7 +15,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
-import org.robolectric.android.controller.ContentProviderController
 import org.robolectric.annotation.Config
 import java.io.File
 
@@ -40,21 +34,8 @@ class AnkiDroidGatewayTest {
     private val context: Context get() = app
     private val gateway get() = AnkiDroidGateway(context)
 
-    /** Registers the fake provider at the real authority and grants the AnkiDroid permission. */
-    private fun install(): FakeAnkiDroidProvider {
-        val provider = FakeAnkiDroidProvider()
-        val info = ProviderInfo().apply {
-            authority = AnkiDroidContract.AUTHORITY
-            // The provider is ours in the test; only the authority is the one AnkiDroid publishes.
-            packageName = context.packageName
-            name = "dev.yabai.ocr.anki.FakeAnkiDroidProvider"
-            exported = true
-        }
-        ContentProviderController.of(provider).create(info)
-        shadowOf(app.packageManager).addOrUpdateProvider(info)
-        shadowOf(app).grantPermissions(AnkiDroidContract.PERMISSION)
-        return provider
-    }
+    /** An installed AnkiDroid with the permission granted (see `installAnkiDroid`). */
+    private fun install(): FakeAnkiDroidProvider = installAnkiDroid(app)
 
     private fun note(word: String = "食べる") = AnkiNote(
         linkedMapOf(
@@ -96,13 +77,54 @@ class AnkiDroidGatewayTest {
     @Test
     fun `without the permission nothing is read or written`() {
         val provider = install()
-        shadowOf(app).denyPermissions(AnkiDroidContract.PERMISSION)
+        shadowOf(app).denyPermissions(AnkiDroidGateway.PERMISSION)
 
         val failure = assertThrows(AnkiDroidException::class.java) { gateway.send(note()) }
 
         assertEquals(AnkiDroidFailure.PERMISSION, failure.failure)
         assertEquals("a deck was created without the permission", 0, provider.deckInserts)
         assertEquals("a note was written without the permission", 0, provider.noteInserts)
+    }
+
+    // --- A7's «Testar»: the same three states, named before a card is at stake ------------------
+
+    @Test
+    fun `the test before sending names an absent AnkiDroid`() {
+        assertEquals(
+            "the settings screen cannot tell that AnkiDroid is missing",
+            AnkiDroidFailure.NOT_INSTALLED,
+            gateway.readyFailure(),
+        )
+    }
+
+    @Test
+    fun `the test before sending names a permission that was denied`() {
+        install()
+        shadowOf(app).denyPermissions(AnkiDroidGateway.PERMISSION)
+
+        assertEquals(
+            "the settings screen cannot tell that the permission is missing",
+            AnkiDroidFailure.PERMISSION,
+            gateway.readyFailure(),
+        )
+    }
+
+    @Test
+    fun `the test before sending names an API that is off`() {
+        install().disabled = true
+
+        assertEquals(
+            "the settings screen cannot tell that the API is off",
+            AnkiDroidFailure.API_DISABLED,
+            gateway.readyFailure(),
+        )
+    }
+
+    @Test
+    fun `a ready AnkiDroid has nothing to complain about`() {
+        install().decks[1] = "Yabai"
+
+        assertNull("a working AnkiDroid was reported as broken", gateway.readyFailure())
     }
 
     @Test
@@ -232,181 +254,5 @@ class AnkiDroidGatewayTest {
 
         assertTrue("the note is still in the collection", provider.notes.isEmpty())
         assertEquals(listOf(sent.noteId), provider.deleted)
-    }
-}
-
-/**
- * An AnkiDroid provider with just the tables the gateway uses.
- *
- * It records what was written, so the tests can hold the column names, the field order and the
- * 0x1f separator rather than the gateway's own idea of them.
- */
-private data class FakeModel(
-    val id: Long,
-    val name: String,
-    val fields: List<String>,
-    val deckId: Long,
-    val numCards: Int = 1,
-    val sortFieldIndex: Int = 0,
-)
-
-private data class FakeNote(val id: Long, val modelId: Long, val flds: String, val tags: String)
-
-private class FakeAnkiDroidProvider : ContentProvider() {
-
-    /** An AnkiDroid whose «Advanced → AnkiDroid API» is off answers nothing. */
-    var disabled = false
-
-    /** Makes the card move fail, to see whether the note is rolled back. */
-    var refuseMoves = false
-
-    val decks = linkedMapOf<Long, String>()
-    val models = linkedMapOf<Long, FakeModel>()
-    val notes = linkedMapOf<Long, FakeNote>()
-    val templates = mutableListOf<ContentValues>()
-    val cardDeckUpdates = mutableListOf<Long>()
-    val deleted = mutableListOf<Long>()
-    var deckInserts = 0
-    var noteInserts = 0
-    private var nextId = 100L
-
-    override fun onCreate(): Boolean = true
-
-    override fun getType(uri: Uri): String? = null
-
-    override fun query(
-        uri: Uri,
-        projection: Array<out String>?,
-        selection: String?,
-        selectionArgs: Array<out String>?,
-        sortOrder: String?,
-    ): Cursor? {
-        if (disabled) return null
-        return when (uri.pathSegments.firstOrNull()) {
-            "decks" -> MatrixCursor(
-                arrayOf(AnkiDroidContract.DECK_ID, AnkiDroidContract.DECK_NAME),
-            ).apply {
-                decks.forEach { (id, name) -> addRow(arrayOf<Any>(id, name)) }
-            }
-
-            "models" -> MatrixCursor(
-                arrayOf(
-                    AnkiDroidContract.MODEL_ID,
-                    AnkiDroidContract.MODEL_NAME,
-                    AnkiDroidContract.MODEL_FIELD_NAMES,
-                ),
-            ).apply {
-                models.values.forEach { model ->
-                    addRow(
-                        arrayOf<Any>(
-                            model.id,
-                            model.name,
-                            model.fields.joinToString(AnkiDroidContract.FIELD_SEPARATOR),
-                        ),
-                    )
-                }
-            }
-
-            "notes_v2" -> {
-                val mid = if (selection?.contains(AnkiDroidContract.NOTE_MID) == true) {
-                    selectionArgs?.firstOrNull()?.toLongOrNull()
-                } else {
-                    null
-                }
-                MatrixCursor(arrayOf(AnkiDroidContract.NOTE_FLDS)).apply {
-                    notes.values.filter { mid == null || it.modelId == mid }.forEach { note ->
-                        addRow(arrayOf<Any>(note.flds))
-                    }
-                }
-            }
-
-            "notes" -> if (uri.pathSegments.getOrNull(2) == "cards") {
-                MatrixCursor(arrayOf(AnkiDroidContract.CARD_ORD)).apply { addRow(arrayOf<Any>(0)) }
-            } else {
-                null
-            }
-
-            else -> null
-        }
-    }
-
-    override fun insert(uri: Uri, values: ContentValues?): Uri? {
-        if (disabled || values == null) return null
-        val id = nextId++
-        return when (uri.pathSegments.firstOrNull()) {
-            "decks" -> {
-                deckInserts++
-                decks[id] = values.getAsString(AnkiDroidContract.DECK_NAME).orEmpty()
-                Uri.withAppendedPath(uri, id.toString())
-            }
-
-            "models" -> {
-                models[id] = FakeModel(
-                    id = id,
-                    name = values.getAsString(AnkiDroidContract.MODEL_NAME).orEmpty(),
-                    fields = values.getAsString(AnkiDroidContract.MODEL_FIELD_NAMES).orEmpty()
-                        .split(AnkiDroidContract.FIELD_SEPARATOR),
-                    deckId = values.getAsLong(AnkiDroidContract.DECK_ID) ?: 0,
-                    numCards = values.getAsInteger(AnkiDroidContract.MODEL_NUM_CARDS) ?: 0,
-                    sortFieldIndex = values.getAsInteger(
-                        AnkiDroidContract.MODEL_SORT_FIELD_INDEX,
-                    ) ?: 0,
-                )
-                Uri.withAppendedPath(uri, id.toString())
-            }
-
-            "notes" -> {
-                noteInserts++
-                notes[id] = FakeNote(
-                    id = id,
-                    modelId = values.getAsLong(AnkiDroidContract.NOTE_MID) ?: 0,
-                    flds = values.getAsString(AnkiDroidContract.NOTE_FLDS).orEmpty(),
-                    tags = values.getAsString(AnkiDroidContract.NOTE_TAGS).orEmpty(),
-                )
-                Uri.withAppendedPath(uri, id.toString())
-            }
-
-            else -> null
-        }
-    }
-
-    override fun update(
-        uri: Uri,
-        values: ContentValues?,
-        selection: String?,
-        selectionArgs: Array<out String>?,
-    ): Int {
-        if (disabled || values == null) return 0
-        val segments = uri.pathSegments
-        return when {
-            segments.firstOrNull() == "models" && segments.getOrNull(2) == "templates" -> {
-                templates += ContentValues(values)
-                1
-            }
-
-            segments.firstOrNull() == "notes" && segments.getOrNull(2) == "cards" -> {
-                if (refuseMoves) {
-                    0
-                } else {
-                    cardDeckUpdates += values.getAsLong(AnkiDroidContract.DECK_ID) ?: 0
-                    1
-                }
-            }
-
-            else -> 0
-        }
-    }
-
-    override fun delete(
-        uri: Uri,
-        selection: String?,
-        selectionArgs: Array<out String>?,
-    ): Int {
-        if (disabled) return 0
-        if (uri.pathSegments.firstOrNull() != "notes") return 0
-        val id = uri.pathSegments.getOrNull(1)?.toLongOrNull() ?: return 0
-        if (notes.remove(id) == null) return 0
-        deleted += id
-        return 1
     }
 }

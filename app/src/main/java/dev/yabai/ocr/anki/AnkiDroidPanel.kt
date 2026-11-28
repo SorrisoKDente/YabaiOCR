@@ -1,6 +1,7 @@
 package dev.yabai.ocr.anki
 
 import android.content.Context
+import dev.yabai.ocr.AppSettings
 import dev.yabai.ocr.R
 import dev.yabai.ocr.core.anki.AnkiNote
 import kotlinx.coroutines.CoroutineScope
@@ -19,17 +20,28 @@ class AnkiDroidPanel(
     context: Context,
     private val scope: CoroutineScope,
     private val show: (AnkiDroidNotice) -> Unit,
+    /** Where the card goes and what it carries (A7); read on every send, never cached. */
+    private val settings: AppSettings = AppSettings(context),
+    /** The queue and the provider, injected so the destination rules are tested without either. */
+    private val sender: AnkiDroidSender = AnkiDroidSender(context.applicationContext),
 ) {
     private val appContext = context.applicationContext
-    private val sender = AnkiDroidSender(appContext)
 
-    fun send(
-        note: AnkiNote,
-        label: String,
-        deck: String = AnkiDroidGateway.DEFAULT_DECK,
-    ) {
+    /**
+     * Sends [note] to the deck the settings name, tagged with what the settings add.
+     *
+     * Both are read on every send: the panel can stay open while the settings change. The extra
+     * tags belong to the destination like the deck does, so they are added here, once — both
+     * buttons and the dictionary search then carry them without each one remembering to.
+     */
+    fun send(note: AnkiNote, label: String) {
+        val deck = settings.ankiDeck
+        val tags = settings.ankiTagList
+        val card = if (tags.isEmpty()) note else note.copy(tags = (note.tags + tags).distinct())
         scope.launch {
-            val outcome = withContext(Dispatchers.IO) { sender.send(note, deck) }
+            val outcome = withContext(Dispatchers.IO) {
+                sender.send(card, deck, settings.ankiModel)
+            }
             show(outcome.notice(appContext, label, deck) { noteId -> undo(noteId) })
         }
     }

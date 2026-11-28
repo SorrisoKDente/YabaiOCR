@@ -95,7 +95,9 @@ class SettingsTabsTest {
         assertInside(activity, R.id.pageGeneral, R.id.langGroup, R.id.btnStart, R.id.btnStop,
             R.id.overlayStatus, R.id.btnNotificationPermission)
         assertInside(activity, R.id.pageReading, R.id.engineGroup, R.id.checkFurigana,
-            R.id.groupPickerReading, R.id.checkTranslate, R.id.checkAskAi, R.id.editAiPrompt)
+            R.id.groupPickerReading, R.id.checkTranslate, R.id.checkAskAi, R.id.editAiPrompt,
+            R.id.checkShowAnki, R.id.editAnkiDeck, R.id.editAnkiModel, R.id.editAnkiTags,
+            R.id.btnAnkiTest)
         assertInside(activity, R.id.pageDictionaries, R.id.dictionarySummary,
             R.id.btnManageDictionaries, R.id.checkDictionaryKeepLast, R.id.checkStripReadings)
         assertInside(activity, R.id.pageAbout, R.id.updateVersionText, R.id.btnCheckAppUpdate,
