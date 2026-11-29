@@ -1798,6 +1798,12 @@ private fun ReadingTab(
                 )
             }
         }
+
+        // --- 8. Anki ---
+        // The card the reading panels turn on, next to the other reading settings (R70).
+        item {
+            AnkiSettingsCard(settings)
+        }
     }
 }
 
@@ -2160,11 +2166,6 @@ private fun AboutTab(
     var checkUpdatesOnStart by remember { mutableStateOf(settings.checkUpdatesOnStart) }
 
     TabColumn {
-        // --- 8. Anki ---
-        item {
-            AnkiSettingsCard(settings)
-        }
-
         // --- 7. Sobre e Atualizações do Aplicativo ---
         item {
             var isCheckingUpdate by remember { mutableStateOf(false) }

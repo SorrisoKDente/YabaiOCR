@@ -62,6 +62,19 @@ class SettingsTabsTest {
                 assertTrue("$tab lost its $section card", body.contains("DesktopStrings.$section"))
             }
         }
+        // R70: the Anki card is a reading setting, in the same tab as the phone's.
+        assertTrue(
+            "the Anki card left the Reading tab",
+            tabBody("ReadingTab").contains("AnkiSettingsCard(settings)"),
+        )
+        // One card, so About cannot keep a second copy: the count covers what an «absent from
+        // About» check would, without pinning the name of the tab it must not be in.
+        assertEquals(
+            "the Anki card is drawn in more than one place",
+            1,
+            Regex("""\bAnkiSettingsCard\s*\(settings\)""").findAll(source).count(),
+        )
+
         expected.values.flatten().forEach { section ->
             assertEquals(
                 "$section is drawn in more than one place",

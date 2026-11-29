@@ -363,9 +363,18 @@ object DesktopStrings {
     // Supporting the project
     val donationTitle: String get() = if (isEnglish) "Support the project" else "Apoiar o projeto"
     val donationBody: String get() = if (isEnglish)
-        "Yabai OCR is and will stay 100% free, with no paywall: every feature is available to everyone. It is made by one person, to study Japanese — if it helps your studies, donate only if you can."
+        "Yabai OCR is and will stay 100% free, with no paywalls and no locked features. Every feature is available to everyone!\n\n" +
+            "The project is built by a single person, with the goal of helping people who study Japanese. " +
+            "If Yabai OCR makes a difference in your studies and you would like to support its development, " +
+            "consider making a donation. But only donate if you can — your support is very welcome, " +
+            "but it will never be an obligation!"
     else
-        "O Yabai OCR é e continuará sendo 100% gratuito e sem paywall: todas as funções ficam disponíveis para todo mundo. É feito por uma pessoa, para estudar japonês — se ele te ajuda nos estudos, doe só se for possível para você."
+        "O Yabai OCR é e continuará sendo 100% gratuito, sem paywalls e sem funções bloqueadas. " +
+            "Todos os recursos estão disponíveis para todo mundo!\n\n" +
+            "O projeto é desenvolvido por uma única pessoa, com o objetivo de ajudar quem estuda japonês. " +
+            "Se o Yabai OCR faz diferença nos seus estudos e você quiser apoiar seu desenvolvimento, " +
+            "considere fazer uma doação. Mas doe apenas se puder — seu apoio é muito bem-vindo, " +
+            "mas nunca será uma obrigação!"
     val btnKofi: String get() = if (isEnglish) "☕ Ko-fi" else "☕ Ko-fi"
     val btnCopyPix: String get() = if (isEnglish) "📋 Copy Pix key" else "📋 Copiar chave Pix"
     val pixLabel: String get() = if (isEnglish) "Pix (Brazil):" else "Pix (Brasil):"
@@ -695,7 +704,7 @@ object DesktopStrings {
 
     val helpAnkiTitle: String get() = if (isEnglish) "Anki: turning a reading into a card" else "Anki: transformar uma leitura em cartão"
     val helpAnkiBody: String get() = if (isEnglish)
-        "With the buttons on (Settings → About → Anki), the result window shows «＋ Anki» for the " +
+        "With the buttons on (Settings → Reading → Anki), the result window shows «＋ Anki» for the " +
             "sentence and for each word. The word card carries the word with its ruby, the reading, " +
             "the meaning, the sentence it came from and the dictionary; the sentence card carries the " +
             "whole text with the first word in bold.\n\n" +
@@ -705,12 +714,12 @@ object DesktopStrings {
             "«Yabai» note type on the first card, so there is nothing to set up inside Anki. There is " +
             "no account, no cloud and no sync here: the card is handed to the Anki you have open.\n\n" +
             "If Anki is closed or the add-on is missing, the card is not lost: it waits in a local " +
-            "queue (Settings → About → Anki shows how many and retries them). Until then the result " +
+            "queue (Settings → Reading → Anki shows how many and retries them). Until then the result " +
             "says the card was saved, not sent.\n\n" +
             "A card Anki already has is not written twice: the panel says «already in Anki» and the " +
             "card leaves the queue, so a resend never keeps asking for the same word."
     else
-        "Com os botões ligados (Ajustes → Sobre → Anki), a janela de resultado mostra «＋ Anki» " +
+        "Com os botões ligados (Ajustes → Leitura → Anki), a janela de resultado mostra «＋ Anki» " +
             "para a frase e para cada palavra. O cartão de palavra leva a palavra com rubi, a leitura, " +
             "o significado, a frase de onde ela veio e o dicionário; o cartão de frase leva o texto " +
             "inteiro com a primeira palavra em negrito.\n\n" +
@@ -720,7 +729,7 @@ object DesktopStrings {
             "de nota «Yabai» no primeiro cartão, então não há nada para configurar dentro do Anki. Não " +
             "há conta, nuvem nem sincronização aqui: o cartão é entregue ao Anki que você tem aberto.\n\n" +
             "Se o Anki estiver fechado ou o add-on faltar, o cartão não se perde: ele espera numa fila " +
-            "local (Ajustes → Sobre → Anki mostra quantos e reenvia). Até lá o resultado diz que o " +
+            "local (Ajustes → Leitura → Anki mostra quantos e reenvia). Até lá o resultado diz que o " +
             "cartão foi guardado, não enviado.\n\n" +
             "Um cartão que o Anki já tem não é escrito de novo: o painel avisa «já está no Anki» e o " +
             "cartão sai da fila, então um reenvio nunca fica pedindo a mesma palavra."

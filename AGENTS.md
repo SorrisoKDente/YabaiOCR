@@ -52,7 +52,7 @@ sem que isso seja o comportamento pedido e testado.
 Windows/PowerShell, na raiz:
 
 ```powershell
-.\gradlew.bat :desktop:test --console=plain       # suíte desktop (689 testes em 29/11/2026)
+.\gradlew.bat :desktop:test --console=plain       # suíte desktop (691 testes em 29/11/2026)
 .\gradlew.bat :desktop:compileKotlin              # compilação rápida do desktop
 .\gradlew.bat :desktop:run --args="--minimized"   # app na bandeja, sem abrir Ajustes
 .\gradlew.bat :core:test                          # core (JVM puro)
@@ -70,7 +70,7 @@ Opções do `:core`:
 Opção do `:desktop`: `-Plive=1` liga o `AnkiConnectLiveTest`, que fala com o Anki aberto na máquina
 (AnkiConnect em `127.0.0.1:8765`) e apaga as notas que cria; sem ele fica pulado.
 
-A suíte desktop tem **689 testes** (680 executados + 9 pulados nesta máquina; nenhum depende da
+A suíte desktop tem **691 testes** (682 executados + 9 pulados nesta máquina; nenhum depende da
 área de trabalho da máquina), o `:core` padrão (sem `-Plive`/`-Pdicts`) em **235** (209 executados
 + 26 pulados) e o app, com Robolectric, em **579 por variante** (debug e release, 1158 no total),
 medidos nesta máquina Windows em 29/11/2026, com o SDK presente. Não copie números daqui para outro

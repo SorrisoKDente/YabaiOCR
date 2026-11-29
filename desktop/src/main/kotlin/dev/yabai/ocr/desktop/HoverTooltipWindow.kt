@@ -82,7 +82,7 @@ fun HoverTooltipWindow(
      */
     notice: String? = null,
     installedDictTitles: List<String> = emptyList(),
-    /** Whether the Anki button shows beside each word (Settings → About → Anki). */
+    /** Whether the Anki button shows beside each word (Settings → Reading → Anki). */
     showAnki: Boolean = false,
     onSelectDictionary: (String) -> Unit = {},
     onDismiss: () -> Unit,

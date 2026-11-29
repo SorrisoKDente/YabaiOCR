@@ -407,7 +407,7 @@
 
     <!-- Support the project -->
     <string name="section_donate">Support the Project</string>
-    <string name="donate_body">Yabai OCR is and will stay 100% free, with no paywall: every feature is available to everyone. It is made by one person, to study Japanese — if it helps your studies, donate only if you can.</string>
+    <string name="donate_body">Yabai OCR is and will stay 100% free, with no paywalls and no locked features. Every feature is available to everyone!\n\nThe project is built by a single person, with the goal of helping people who study Japanese. If Yabai OCR makes a difference in your studies and you would like to support its development, consider making a donation. But only donate if you can — your support is very welcome, but it will never be an obligation!</string>
     <string name="donate_kofi">☕ Ko-fi</string>
     <string name="donate_pix_title">Pix (Brazil):</string>
     <string name="donate_pix_label">Pix (Brazil): %1$s</string>

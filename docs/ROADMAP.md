@@ -10160,8 +10160,9 @@ não o pixel na tela; e o caso “pasta removida com a janela aberta” tem cód
 ### R66 — «Apoiar o projeto» diz o que é e mostra o QR do Pix  `[x]` (28/11/2026)
 
 **Pedido.** O texto dava a entender que doar comprava algo. Reescrito nos dois apps e nas duas
-línguas: «100% gratuito e sem paywall», todas as funções para todo mundo, feito por uma pessoa para
-estudar japonês, e «doe só se for possível para você».
+línguas: «100% gratuito, sem paywalls e sem funções bloqueadas», todos os recursos para todo mundo,
+feito por uma pessoa para ajudar quem estuda japonês, e «doe apenas se puder — seu apoio é muito
+bem-vindo, mas nunca será uma obrigação». R69 deu a forma final ao texto, em dois parágrafos.
 
 **O que mudou.** `donate_body` (`values/` e `values-en/`) e `donationBody` (`DesktopStrings`), com o
 mesmo texto. O QR code de `docs/pix-qr.png` passou a aparecer no celular (`drawable-nodpi/pix_qr.png`,
@@ -10303,6 +10304,105 @@ Testes: **desktop 689** (680 executados, 9 pulados), **core 235** (209 executado
   dicionário — não há como ver isso no texto. O outro lado da mesma regra: a peça anotada em parte
   perde as leituras das palavras sem rubi, e isso foi aceito de propósito, com a página como
   autoridade.
+
+### R69 — «Apoiar o projeto» em dois parágrafos, sem tom de paywall  `[x]` (29/11/2026)
+
+**Pedido.** O texto do cartão de doação «não parece natural». A forma pedida: gratuidade «sem
+paywalls ou funções bloqueadas», todos os recursos para todo mundo, feito por uma pessoa para
+ajudar quem estuda japonês, e «doe apenas se puder — seu apoio é muito bem-vindo, mas nunca será
+uma obrigação».
+
+**O que mudou.** `donate_body` (`values/` e `values-en/`) e `donationBody` (`DesktopStrings`),
+agora em dois parágrafos (`\n\n`): o primeiro diz o que é gratuito, o segundo diz quem faz, para
+quem, e como apoiar. A frase «sem paywall» virou «sem paywalls e sem funções bloqueadas», e a
+doação deixa de ser um pedido para virar uma escolha. O texto de R66 (histórico, acima) foi
+ajustado para a redação atual.
+
+**Testes.** Nenhum: é texto, sem regra de comportamento. `:app:compileDebugKotlin` e
+`:desktop:compileKotlin` verdes (o build do app parseia as duas `strings.xml`). Nada foi visto
+em tela, nem no celular nem no desktop.
+
+---
+
+### R70 — O Anki fica na mesma aba nos dois apps: Leitura  `[x]` (29/11/2026)
+
+**Pedido.** «Na versão desktop o Anki fica em "Sobre", mas na versão mobile ele fica em
+"leitura". Qual o motivo dessa diferença e qual faz mais sentido para a aplicação? Deixe as 2
+versões utilizando a mesma aba.»
+
+**Por que estava diferente.** Não houve decisão de produto: o cartão do Anki entrou no desktop
+pelo A7 e foi posto em **Sobre**, junto do que é «do aplicativo» (versão, atualizações, licença e
+doação); o celular ganhou a seção depois e a pôs em **Leitura**, junto do comportamento que os
+botões usam. Era diferença de histórico, não de critério — nenhuma das duas telas dizia por quê.
+
+**Qual faz mais sentido.** Leitura, nos dois. O que a seção configura — ligar os botões, baralho,
+tipo de nota, endereço do AnkiConnect, etiquetas e a fila — só muda o que os painéis de leitura
+produzem (resultado, dicionário rápido e hover), e no celular é o único lugar em que o botão
+nasce. Sobre ficou com o que não depende do Anki: versão, atualizações, licença e doação.
+
+**O que mudou.** `AnkiSettingsCard(settings)` saiu da `AboutTab` e virou o último item da
+`ReadingTab` (depois de IA), na mesma posição relativa do celular, onde o Anki é o último cartão
+de **Leitura**. Nada mais mudou: as chaves de `settings.properties`, os textos da seção e os
+botões são os mesmos. As menções ao caminho foram corrigidas nos dois READMEs, no manual do
+desktop (`helpAnkiBody`, pt/en), no KDoc do `HoverTooltipWindow` e na linha da `SettingsWindow`
+nos dois ARCHITECTUREs. Nada de novo no `:app`: a aba já era Leitura.
+
+**Testes.** `SettingsTabsTest.every card lives in exactly one tab` passou a exigir
+`AnkiSettingsCard(settings)` no corpo da `ReadingTab` e a contar **uma** chamada no arquivo — o
+que já impede uma segunda cópia em Sobre sem escrever o nome da aba proibida. Mutações provadas por `mutation-proof.ps1` (hash conferido,
+restauração verificada): tirar a chamada da Leitura (`Text("")`) e desenhar uma segunda cópia em
+Sobre — as duas derrubam o teste citado. Suíte desktop **689**, 0 falhas (`--rerun-tasks`).
+
+- **Limite.** Nada foi visto em tela: o teste lê o fonte (Compose não é desenhado nos testes do
+  desktop), então o que se prova é a aba que contém o cartão, não o pixel. A contagem de abas
+  continua **cinco** no desktop e **quatro** no celular: o que ficou igual foi o lugar do Anki,
+  não o conjunto de abas (Atalhos só existe no desktop).
+
+- **Revisão com olhos frescos.** O cartão ficou como último item da `ReadingTab`, depois de IA,
+  a mesma posição relativa do celular. A revisão achou duas menções que faltavam no
+  `helpAnkiBody` (a fila: «Sobre → Anki» nos dois idiomas) e uma asserção redundante no teste —
+  uma checagem «ausente de Sobre» que a contagem de uma chamada já cobre —, as duas corrigidas.
+  READMEs, KDoc, ARCHITECTUREs e este R70 conferem com o código depois disso.
+
+---
+
+### R71 — Um install de dicionário por vez no gerenciador  `[x]` (29/11/2026)
+
+**Pedido.** Ao reinstalar um dicionário de formato antigo, o usuário clicou em **Reinstalar** de
+um segundo enquanto o primeiro ainda baixava; apareceu uma janela «Error» com
+`dev/yabai/ocr/desktop/ReleasePublication` e a aba fechou.
+
+**Causa raiz da janela.** `NoClassDefFoundError` — a mensagem é o nome interno da classe, e
+`catch (e: Exception)` não pega `Error`, então ela escapou do coroutine e virou o diálogo de
+falha do Compose. A classe existe no build; o que não existia era o `.class` na hora do clique:
+o app rodava por `gradlew run` desde antes e o diretório `desktop/build/classes` foi reescrito
+por um build no meio da sessão (`--rerun-tasks` apaga o diretório antes de recompilar). Nenhum
+código do app apaga classes; isso é a combinação «app aberto + build por cima», própria de
+`gradlew run` em desenvolvimento, e não acontece no app empacotado.
+
+**Causa 2 — o segundo install.** Nada no gerenciador impedia o clique no segundo cartão: o botão
+desabilitado era só o do dicionário que já estava baixando (`enabled = !isUpdating`, com
+`isUpdating = updatingId == file.name`), e os demais continuavam ativos. Dois installs corriam no
+mesmo coroutine scope, dividindo a barra de progresso da janela e escrevendo na mesma pasta.
+
+**O que mudou.** `installSlotFree(updatingId)` (ao lado de `offersReinstall`) diz que a janela tem
+**um** espaço de install, e o botão passa a usá-lo: enquanto qualquer download roda, todos os
+cartões ficam desabilitados. O rótulo e a barra continuam no cartão que está baixando. Nada mais
+mudou — o texto das strings, as chaves de `settings.properties` e a fila são as mesmas.
+
+**Testes.** `DictionaryInstallSlotTest`: `only one install runs at a time` (a regra) e `every
+reinstall button asks the install slot` (a fiação, lida do fonte como em `SettingsTabsTest`).
+Mutações provadas por `mutation-proof.ps1` (hash conferido, restauração verificada): o gate
+respondendo sempre «livre» (`= true`) e o botão voltando à regra por cartão (`enabled =
+!isUpdating`) — cada uma derruba o teste certo. Suíte desktop **691** (682 executados + 9
+pulados), 0 falhas (`--rerun-tasks`).
+
+- **Limite.** O segundo clique agora é impossível, mas o `NoClassDefFoundError` em si continua
+  possível se o build reescrever as classes com o app aberto: nenhum app sobrevive à remoção do
+  próprio `.class`. A orientação é reiniciar o `gradlew run` depois de cada build — e não rodar
+  `--rerun-tasks` com o app em uso. Nada foi visto em tela: o teste lê o fonte e o gate, não o
+  pixel do botão desabilitado.
+
 ---
 
 ## 28. Integração com o Anki — plano  (27/11/2026)

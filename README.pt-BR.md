@@ -199,7 +199,7 @@ sincronização no meio. O desktop entrega ao Anki que você tem aberto; o celul
 
 1. No Anki: **Ferramentas → Add-ons → Obter add-ons**, cole `2055492159` e reinicie o Anki. O add-on
    escuta em `127.0.0.1:8765`, que é o padrão dele, e nada mais precisa ser instalado dentro do Anki.
-2. No Yabai OCR: **Ajustes → Sobre → Anki**, ligue **Mostrar os botões do Anki no resultado** (vem
+2. No Yabai OCR: **Ajustes → Leitura → Anki**, ligue **Mostrar os botões do Anki no resultado** (vem
    desligado) e, se quiser, defina o **baralho**, o **tipo de nota**, o **endereço do AnkiConnect** e
    as **tags**. Um campo esvaziado volta para `Yabai`.
 3. **Testar conexão** responde com a versão da API do add-on, ou diz o que falta — Anki fechado,

@@ -197,7 +197,7 @@ desktop hands it to the Anki you have open; the phone hands it to AnkiDroid.
 
 1. In Anki: **Tools → Add-ons → Get Add-ons**, paste `2055492159`, then restart Anki. The add-on
    listens on `127.0.0.1:8765`, its default, and nothing else has to be installed inside Anki.
-2. In Yabai OCR: **Settings → About → Anki**, turn on **Show the Anki buttons in the result** (it is
+2. In Yabai OCR: **Settings → Reading → Anki**, turn on **Show the Anki buttons in the result** (it is
    off by default) and, if you want, set the **deck**, the **note type**, the **AnkiConnect address**
    and the **tags**. An emptied field falls back to `Yabai`.
 3. **Test connection** answers with the add-on's API version, or names what is missing — Anki closed,

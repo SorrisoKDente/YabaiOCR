@@ -738,7 +738,7 @@ private fun InstalledTab(refreshKey: Int, onRefresh: () -> Unit) {
                                                     }
                                                 }
                                             },
-                                            enabled = !isUpdating,
+                                            enabled = installSlotFree(updatingId),
                                             colors = ButtonDefaults.buttonColors(backgroundColor = yabaiPalette().button, contentColor = yabaiPalette().onButton)
                                         ) {
                                             Text(
@@ -1056,6 +1056,16 @@ internal class DictionaryDownloadCancelled : Exception("download cancelled")
 internal fun checkCancelled(cancelled: () -> Boolean) {
     if (cancelled()) throw DictionaryDownloadCancelled()
 }
+
+/**
+ * Whether a card may start an install now (R71).
+ *
+ * One install at a time. The card being installed is disabled by its own state, but every other
+ * card stayed enabled, so a second press while the first download was still running started a
+ * second install in its own coroutine: two progress bars on one bar and two writers in the same
+ * folder. The window has one install slot, so the answer cannot depend on which card asks.
+ */
+internal fun installSlotFree(updatingId: String?): Boolean = updatingId == null
 
 /**
  * Whether the installed card offers «Reinstall».
