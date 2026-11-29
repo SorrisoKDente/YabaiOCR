@@ -152,6 +152,16 @@ ONNX é `compileOnly` no core: quem consome (`:desktop`, `:app`) traz o runtime.
 | `Romaji.kt` | kana → romaji (busca e exibição) |
 | `TranslationIndex.kt` | índice lateral para buscar nas **definições** (`search_by_translation`) |
 
+### `anki/`
+
+| arquivo | papel |
+| --- | --- |
+| `anki/AnkiNote.kt` | o cartão: os cinco campos (`Palavra`, `Leitura`, `Significado`, `Frase`, `Fonte`), o cartão de palavra (rubi sobre a superfície que a frase imprime, leitura, significado, frase e dicionário · data) e o de frase (texto inteiro, primeira palavra em negrito) |
+| `anki/AnkiTemplate.kt` | o nome e os dois modelos (frente e verso) do tipo de nota `Yabai` que o gateway cria no AnkiDroid |
+| `anki/AnkiHtml.kt` | escape, rubi (`<ruby>` sobre cada trecho de kanji que a leitura cobre), definição com um sentido por linha, negrito por offsets e `plain` — o cartão sem marcação, sem a leitura do `<rt>`, para a área de transferência e a partilha |
+| `anki/AnkiQueue.kt` | a fila local (`anki-queue.jsonl`): dedupe por baralho + primeiro campo (`keyOf`), `enqueue` a devolver se a linha chegou ao arquivo, `markFailed` para o motivo, `remove` no envio e no «Desfazer», e o teto de 500 cartões que descarta os mais antigos |
+| `anki/AnkiTsv.kt` | o cartão como uma linha TSV na ordem das colunas do tipo de nota, HTML intacto, tab → espaço e mudança de linha → `<br>` |
+
 ### `jp/`, `layout/`, `proto/`
 
 | arquivo | papel |
@@ -181,6 +191,8 @@ rodam com as flags acima.
 | `Main.kt` | ponto de entrada: janela principal com três telas (`MainScreen`: Ajustes, Explicações e Dicas, Gerenciador de Dicionários), bandeja, atalhos, abre picker/recorte/resultado; guarda a aba de Ajustes para voltar do manual nela; o aviso de hover sem dicionário abre o gerenciador na aba de instalados (R59) |
 | `DesktopSettings.kt` | `settings.properties` em `~/.yabai_ocr`: atalhos, motor, tema, dicionários, IA, tradução, Anki (ligar botões, baralho, tipo de nota, endereço, etiquetas) |
 | `SettingsWindow.kt` | a tela de Ajustes: `SettingsTopBar` (título, `LanguageMenu`, «❓ Ajuda»), `SettingsTabRow` e cinco abas (`SettingsTab`) com os cartões de cada área — Geral (aparência, renderizador, monitor, inicialização, Linux, KDE), Atalhos, Leitura (motor + download do PP-OCR, hover, resultado, tradução, IA), Dicionários e Sobre; `TabColumn` é o corpo rolável comum |
+| `PixQrCode.kt` | o QR code do Pix no cartão «Apoiar o projeto», lido de `src/main/resources/pix_qr.png` (o mesmo `docs/pix-qr.png`); sem o recurso não desenha nada, em vez de derrubar os Ajustes |
+| `DictionaryStaleNotice.kt` | `rememberStaleDictTitles` (o aviso de dicionário em formato antigo, que segue a pasta em vez de ser uma fotografia da abertura) e `watchDictionaryFolder` (o `WatchService` do sistema, um aviso por lote de arquivos, sem varrer a pasta; observa o pai e migra o registro quando a pasta ainda não existe) |
 | `ResultWindow.kt` | painel de resultado: texto editável, imagem, botões (copiar, IA, Anki, recortar); «＋ Anki» manda a frase e cada cartão de dicionário tem o seu, com aviso de enviado/guardado e «Desfazer» |
 | `AnkiPanel.kt` | o caminho único dos três painéis para o Anki: `sendToAnki` (cartão → fila → cliente → texto do aviso, com o baralho resolvido, incluindo o `NOT_SAVED` de quando a fila não pôde ser gravada) e `wordNote` (cartão por palavra, com a frase vazia porque o dicionário rápido e o hover não têm frase); quando a entrega falha, o cartão vai também em TSV pelo `AnkiTsvFile`, com o caminho no aviso |
 | `DictionaryMatchText.kt` | a linha «forma lida → verbete · forma antiga» que o hover e o resultado desenham (R46e) |
@@ -197,7 +209,7 @@ rodam com as flags acima.
 | `DictionaryUpdateMonitor.kt` | checagem periódica dos dicionários no escopo da aplicação (`--minimized` incluso), oferta por revisão remota e chave de «já avisado» |
 | `NativeLibraryPath.kt` | aponta `jnativehook.lib.path` para `~/.cache/yabai-ocr/native` no Linux, antes de tocar em `GlobalScreen` (AppImage é somente leitura) |
 | `QuickDictWindow.kt` | busca rápida de dicionário em janela própria; «＋ Anki» ao lado de cada palavra (ajuste desligado por padrão), com o aviso no topo da lista |
-| `DictionaryManagerWindow.kt` | conteúdo do gerenciador: busca, instalados, catálogo, créditos; a mesma barra de volta (seta «◀») do manual quando aberto como tela (`onBackRequested`); abre na aba pedida (`initialTab`, R59) |
+| `DictionaryManagerWindow.kt` | conteúdo do gerenciador: busca, instalados, catálogo, créditos; avisa os dicionários compilados por um formato antigo e troca o botão por «Reinstalar» (R46e); a mesma barra de volta (seta «◀») do manual quando aberto como tela (`onBackRequested`); abre na aba pedida (`initialTab`, R59) |
 | `DesktopTheme.kt` | paletas clara/escura, `contrastRatio`, aplicação do tema |
 | `AppIconGenerator.kt` | ícone em runtime (janela, bandeja) e selo de hover no canto inferior direito |
 | `AppScrollbar.kt` | `ScrollableLazyColumn`/`ScrollableColumn`: os containers roláveis com a barra de rolagem que o Compose Desktop não desenha |
@@ -250,7 +262,7 @@ rodam com as flags acima.
 | `DesktopOcr.kt` | **porta única**: ordem dos motores (`AUTO`/`LENS`/`PP_OCR`), fallback e `DesktopOcrAnswer` |
 | `DesktopPPOcr.kt` | motor offline: sessões em cache, conversão `PPOcrOutcome` → `LensResult` mantendo as marcas de furigana impressa (R64); a imagem é copiada para um buffer reaproveitado entre leituras (D99) |
 | `PixelBuffer.kt` | o `IntArray` de pixels que o `DesktopPPOcr` reusa enquanto o tamanho da imagem não muda — o recorte do hover é a altura inteira do monitor (~8 MB a 1080p) a cada leitura (D99) |
-| `DesktopDictLoader.kt` | abre/caches o `LookupEngine` a partir da pasta de dicionários; `installedTitles`/`dictionaryTitle` leem **só o `meta.json`** (o índice de um dicionário tem dezenas de MB, e a lista de nomes do cartão é pedida a cada composição); `sizeBytes` soma o conteúdo de um `.yabai` (que é pasta) |
+| `DesktopDictLoader.kt` | abre/caches o `LookupEngine` a partir da pasta de dicionários; `installedTitles`/`dictionaryTitle` leem **só o `meta.json`** (o índice de um dicionário tem dezenas de MB, e a lista de nomes do cartão é pedida a cada composição); `sizeBytes` soma o conteúdo de um `.yabai` (que é pasta); `staleTitles` diz, só pelo `meta.json`, quais cópias foram escritas por um formato antigo (R46e) |
 
 ### Atalhos, bandeja e sistema
 
@@ -417,6 +429,15 @@ atalho → RegionSelectionWindow → BufferedImage recortado
 ponteiro parado → HoverGate → HoverOcrManager.capture(recorte)
         → DesktopOcr.recognize → HoverTextSelector (palavra sob o ponteiro)
         → LookupEngine → HoverTooltipWindow
+```
+
+### Anki no desktop
+
+```
+«＋ Anki» (frase ou palavra) → AnkiPanel.sendToAnki → AnkiSender (fila antes da tentativa)
+        → AnkiConnect (add-on em 127.0.0.1:8765) → aviso no painel, com «Desfazer»
+        ↳ Anki fechado ou add-on mudo: o cartão fica na fila e é reenviado; AnkiTsvFile anexa a linha
+          a ~/.yabai_ocr/yabai-anki.txt e abre a pasta no primeiro cartão da sessão
 ```
 
 ### Android

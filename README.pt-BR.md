@@ -37,9 +37,9 @@ desktop e no Android), então o app continua útil sem conexão.
 - **Furigana**: leitura impressa preservada, leitura gerada pelo dicionário, ou as duas.
 - **Card de kanji** com traços, leituras e compostos.
 - **Tradução offline** da frase reconhecida e botão para perguntar a uma IA externa.
-- **Cartões para o AnkiDroid** no Android: mande uma palavra ou a frase inteira pelo painel de
-  resultado, desfaça no mesmo painel e guarde o cartão numa fila quando o AnkiDroid não estiver
-  disponível.
+- **Cartões para o Anki**, dos dois apps: mande uma palavra ou a frase inteira pelo painel de
+  resultado, desfaça no mesmo painel e guarde o cartão numa fila quando o Anki do outro lado
+  (AnkiConnect no desktop, AnkiDroid no celular) não estiver disponível.
 - **Motores de OCR à escolha**, com modo automático e ordem de prioridade.
 
 ## Requisitos
@@ -171,7 +171,9 @@ continuam no cartão de atualizações.
 
 **Atualização de dicionário usa a mesma janela.** A checagem automática de dicionários (desativada,
 diária, semanal ou mensal nos Ajustes) roda também com o app só na bandeja: o aviso lista cada
-dicionário com a revisão instalada e a nova, e um botão «Atualizar dicionários». A mesma janela carrega
+dicionário **instalado pelo catálogo** com a revisão instalada e a nova, e um botão «Atualizar
+dicionários» — um arquivo importado à mão não tem de onde ser baixado, então só o «Reinstalar» do
+gerenciador aparece para ele. A mesma janela carrega
 a versão do app quando as duas existem, porque a atualização do app termina em reinício — que
 interromperia o download de um dicionário; cada uma é avisada uma vez por revisão remota, então uma
 atualização ignorada não volta a aparecer.
@@ -181,15 +183,54 @@ o motor e toque em iniciar. A bolha flutuante dispara a captura. Os ajustes do c
 abas — **Geral** (idioma, iniciar/parar e permissões), **Leitura** (motor, comportamento, tradução e
 IA), **Dicionários** e **Sobre** (atualizações e apoio ao projeto) —, como os do desktop. No
 resultado, o **＋ Anki** ao lado de uma palavra — ou o botão da frase depois de **Perguntar à IA** —
-manda um cartão para o AnkiDroid; quando o cartão foi adicionado, o aviso no painel desfaz, e um
-cartão que não pôde ser enviado fica numa fila. O AnkiDroid precisa estar instalado; o app pede a
-permissão dele uma vez na tela principal.
+manda um cartão; [Enviar cartões para o Anki](#enviar-cartões-para-o-anki) diz o que instalar e como
+configurar.
+
+## Enviar cartões para o Anki
+
+O cartão é uma nota de verdade na sua própria coleção: sem conta, sem nuvem e sem serviço de
+sincronização no meio. O desktop entrega ao Anki que você tem aberto; o celular entrega ao AnkiDroid.
+
+**Pré-requisitos**: [Anki](https://apps.ankiweb.net/) no computador com o add-on
+[AnkiConnect](https://ankiweb.net/shared/info/2055492159) (código `2055492159`), ou
+[AnkiDroid](https://github.com/ankidroid/Anki-Android) no celular com a API dele ligada.
+
+**Desktop**
+
+1. No Anki: **Ferramentas → Add-ons → Obter add-ons**, cole `2055492159` e reinicie o Anki. O add-on
+   escuta em `127.0.0.1:8765`, que é o padrão dele, e nada mais precisa ser instalado dentro do Anki.
+2. No Yabai OCR: **Ajustes → Sobre → Anki**, ligue **Mostrar os botões do Anki no resultado** (vem
+   desligado) e, se quiser, defina o **baralho**, o **tipo de nota**, o **endereço do AnkiConnect** e
+   as **tags**. Um campo esvaziado volta para `Yabai`.
+3. **Testar conexão** responde com a versão da API do add-on, ou diz o que falta — Anki fechado,
+   add-on não instalado.
+4. Envie com o Anki aberto. O primeiro cartão cria o baralho `Yabai` e o tipo de nota `Yabai` (campos
+   `Palavra`, `Leitura`, `Significado`, `Frase`, `Fonte`), então o padrão já funciona; para usar um
+   tipo de nota seu, digite o nome — os campos são casados pelo nome, e um que falte é avisado em vez
+   de virar uma nota pela metade.
+
+**Android**
+
+1. Instale o AnkiDroid e abra uma vez, com uma coleção sua.
+2. No AnkiDroid: **Avançado → API do AnkiDroid**.
+3. No Yabai OCR: **Ajustes → Leitura → Anki**. Os botões já vêm ligados; o cartão permite desligá-los
+   e define o baralho (**Baralho de destino**), o tipo de nota e as etiquetas extras. **Testar** nomeia
+   um AnkiDroid ausente, uma permissão negada ou uma API desligada. A permissão `READ_WRITE_DATABASE`
+   é pedida uma vez na tela principal; a recusa fica lembrada, e o cartão cai no fallback em vez de o
+   app insistir sozinho.
+
+Depois, **＋ Anki** na frase ou ao lado de uma palavra no resultado — no desktop também na busca
+rápida e no cartão do hover. O painel diz em que baralho o cartão entrou e oferece **Desfazer**. Um cartão que não pôde ser enviado espera na fila que o mesmo
+cartão dos Ajustes mostra, com **Reenviar a fila**.
 
 **Quando o Anki não está lá.** O cartão que o AnkiConnect não pôde receber também é escrito como linha
 TSV em `yabai-anki.txt`, na pasta `~/.yabai_ocr`, e a pasta abre no primeiro cartão da sessão: no Anki
-use **Importar arquivo**, tabulação como separador e **Permitir HTML nos campos**. No celular o cartão abre
-o seletor de partilha como texto puro, então qualquer app escolhido pode recebê-lo; quando nenhum aceita
-texto, o cartão vai para a área de transferência e o painel diz isso.
+use **Importar arquivo**, tabulação como separador e **Permitir HTML nos campos**. O TSV não tem coluna
+de etiquetas, então as tags definidas no Yabai OCR não passam pelo arquivo. No celular o cartão abre o
+seletor de partilha como texto puro, então qualquer app escolhido pode recebê-lo; quando nenhum aceita
+texto, o cartão vai para a área de transferência e o painel diz isso. De qualquer forma o cartão também
+fica na fila local: no celular é reenviado quando o painel ou o serviço de OCR abre de novo, e no
+desktop **Reenviar a fila** o envia.
 
 ## Motores de OCR
 
@@ -223,6 +264,12 @@ Ajustes para voltar.
 
 Os dicionários são locais, no formato do [Yomitan](https://github.com/yomidevs/yomitan): instale pelo
 catálogo do app ou importe um ZIP. Nada do que você pesquisa sai do aparelho.
+
+Um dicionário é compilado uma vez, na instalação, então uma cópia compilada por uma versão antiga do
+app fica no formato antigo. O gerenciador do desktop e a tela «Dicionários» do celular dizem quais
+estão assim e oferecem **Reinstalar** (ou **Atualizar**); até lá uma forma antiga de kanji como 兩膝
+responde com a entrada que só aponta para 両膝, e um dicionário vindo de arquivo precisa ser
+importado de novo.
 
 ## Compilar
 

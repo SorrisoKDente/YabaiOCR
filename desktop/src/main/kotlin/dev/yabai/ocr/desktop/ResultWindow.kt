@@ -96,6 +96,10 @@ fun ResultWindow(
     // Names only: opening each compiled dictionary here read every key index just to print its
     // title, which delayed the window the user is waiting for (D81).
     val installedDictTitles = remember(settings) { DesktopDictLoader.installedTitles(settings) }
+    // R46e: a copy compiled before format 4 cannot follow an old kanji form. Said above the
+    // definitions, where the phone's result panel says it, instead of leaving 兩膝 looking empty;
+    // it follows the dictionary folder, so a reinstall drops the line without reopening the window.
+    val staleDictTitles = rememberStaleDictTitles(settings, settings.getDisabledDictionaries())
 
     // Run OCR asynchronously
     LaunchedEffect(croppedImage, initialText) {
@@ -377,6 +381,15 @@ fun ResultWindow(
                             text = notice,
                             style = MaterialTheme.typography.caption,
                             color = Color(0xFFE5A93C)
+                        )
+                    }
+
+                    if (staleDictTitles.isNotEmpty()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = DesktopStrings.resultStaleDictionary(staleDictTitles.joinToString(", ")),
+                            style = MaterialTheme.typography.caption,
+                            color = yabaiPalette().warning
                         )
                     }
 

@@ -160,7 +160,7 @@
     <string name="anki_test_ok">AnkiDroid answered: cards can be sent.</string>
     <string name="anki_test_not_installed">AnkiDroid is not installed.</string>
     <string name="anki_test_permission">The AnkiDroid permission was not granted.</string>
-    <string name="anki_test_api">AnkiDroid\'s API is off (Advanced → Enable API).</string>
+    <string name="anki_test_api">AnkiDroid\'s API is off (Advanced → AnkiDroid API).</string>
     <string name="anki_test_failed">AnkiDroid could not be reached right now.</string>
     <string name="anki_note">The buttons send the card straight to AnkiDroid; the deck and the note type are created when missing. Without AnkiDroid, the card waits in the queue and is sent when it is back.</string>
     <string name="anki_shared">The card %1$s was opened to be shared as text; it stays in the queue.</string>
@@ -407,10 +407,11 @@
 
     <!-- Support the project -->
     <string name="section_donate">Support the Project</string>
-    <string name="donate_body">Yabai OCR is free and non-commercial, made by one person to study Japanese. If it helps you, a donation pays for the time it takes — never a requirement to use it.</string>
+    <string name="donate_body">Yabai OCR is and will stay 100% free, with no paywall: every feature is available to everyone. It is made by one person, to study Japanese — if it helps your studies, donate only if you can.</string>
     <string name="donate_kofi">☕ Ko-fi</string>
     <string name="donate_pix_title">Pix (Brazil):</string>
     <string name="donate_pix_label">Pix (Brazil): %1$s</string>
+    <string name="donate_pix_qr">QR code for the Pix key</string>
     <string name="donate_copy_pix">📋 Copy Pix key</string>
     <string name="donate_pix_copied">Pix key copied.</string>
     <string name="donate_license">📜 License</string>

@@ -132,14 +132,16 @@ object DesktopDictionaryCatalog {
 /**
  * The catalogue entry behind an installed dictionary file, or null.
  *
- * Same rule the installer already uses to recognise its own installs (it writes `<id>.yabai`); a
- * hand-imported file with an unrelated name has no source to update from. The manager, the background
- * check and the notice all need this answer, so there is one copy of the rule.
+ * Matched only by the id the installer itself writes (`<id>.yabai`), the one thing the file name can
+ * prove. Guessing from the title failed in the dangerous direction: a hand-imported
+ * `jitendex-pt.yabai` shares its first six letters with the English Jitendex, so «Reinstall»
+ * downloaded the English dictionary into `jitendex.yabai` and left the Portuguese copy stale.
+ *
+ * A file the catalogue did not write has no source to update from, so the manager offers it neither
+ * «Update» nor «Reinstall». The manager, the background check and the notice all need this answer,
+ * so there is one copy of the rule.
  */
 internal fun catalogEntryForDictionaryFile(fileName: String): DesktopDictionaryCatalog.Entry? {
-    val stem = fileName.substringBeforeLast('.').lowercase()
-    return DesktopDictionaryCatalog.entries.find { entry ->
-        stem.contains(entry.id.lowercase()) ||
-            stem.contains(entry.name.lowercase().take(6))
-    }
+    val stem = fileName.substringBeforeLast('.')
+    return DesktopDictionaryCatalog.entries.find { it.id.equals(stem, ignoreCase = true) }
 }

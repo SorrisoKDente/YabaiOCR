@@ -58,6 +58,14 @@ class AnkiQueueTest {
     }
 
     @Test
+    fun `two different words in the same deck are two cards`() {
+        queue().enqueue("Yabai", "Yabai", note("食べる"))
+        queue().enqueue("Yabai", "Yabai", note("走る"))
+
+        assertEquals("the second word was taken for the first", 2, queue().pending().size)
+    }
+
+    @Test
     fun `the same word in another deck is another card`() {
         queue().enqueue("Yabai", "Yabai", note("食べる"))
         queue().enqueue("Japones", "Yabai", note("食べる"))

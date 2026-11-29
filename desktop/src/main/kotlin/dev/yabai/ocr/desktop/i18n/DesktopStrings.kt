@@ -363,13 +363,15 @@ object DesktopStrings {
     // Supporting the project
     val donationTitle: String get() = if (isEnglish) "Support the project" else "Apoiar o projeto"
     val donationBody: String get() = if (isEnglish)
-        "Yabai OCR is free and non-commercial, made by one person to study Japanese. If it helps you, a donation pays for the time it takes — never a requirement to use it."
+        "Yabai OCR is and will stay 100% free, with no paywall: every feature is available to everyone. It is made by one person, to study Japanese — if it helps your studies, donate only if you can."
     else
-        "O Yabai OCR é gratuito e sem fins lucrativos, feito por uma pessoa para estudar japonês. Se ele te ajuda, uma doação paga o tempo que ele dá — e nunca é condição para usar."
+        "O Yabai OCR é e continuará sendo 100% gratuito e sem paywall: todas as funções ficam disponíveis para todo mundo. É feito por uma pessoa, para estudar japonês — se ele te ajuda nos estudos, doe só se for possível para você."
     val btnKofi: String get() = if (isEnglish) "☕ Ko-fi" else "☕ Ko-fi"
     val btnCopyPix: String get() = if (isEnglish) "📋 Copy Pix key" else "📋 Copiar chave Pix"
     val pixLabel: String get() = if (isEnglish) "Pix (Brazil):" else "Pix (Brasil):"
     val pixCopied: String get() = if (isEnglish) "Pix key copied." else "Chave Pix copiada."
+    /** The QR code beside the Pix key, the same one the README shows. */
+    val pixQrDescription: String get() = if (isEnglish) "QR code for the Pix key" else "QR code da chave Pix"
     val btnShowLicense: String get() = if (isEnglish) "📜 License" else "📜 Licença"
     val licenseWindowTitle: String get() = if (isEnglish) "License — Yabai OCR" else "Licença — Yabai OCR"
     val licenseMissing: String get() = if (isEnglish)
@@ -838,6 +840,27 @@ object DesktopStrings {
         "Arquivo: $fileName • Tamanho: $sizeMb$revStr$updateText"
     }
     val updatingStatus: String get() = if (isEnglish) "Updating..." else "Atualizando..."
+    /**
+     * Said in the manager when an installed dictionary was compiled before R46e's format 4: its
+     * blobs carry no redirect target, so 兩膝 answers with a link and no meaning.
+     */
+    val dictStaleHeader: String get() = if (isEnglish) "Dictionaries in an old format" else "Dicionários em formato antigo"
+    fun dictStaleBody(names: String): String = if (isEnglish)
+        "Compiled by an older version of the app, these dictionaries still show the old-format " +
+            "definitions: $names. Use «Reinstall» in the list (or import the file again): only then " +
+            "does an old kanji form show the modern entry."
+    else
+        "Compilados por uma versão antiga do app, estes dicionários ainda mostram as definições no " +
+            "formato antigo: $names. Use «Reinstalar» na lista (ou importe o arquivo de novo): só " +
+            "assim uma forma antiga do kanji passa a mostrar o verbete moderno."
+    val btnReinstall: String get() = if (isEnglish) "Reinstall" else "Reinstalar"
+    /** The result window's line, the desktop twin of the phone's `result_stale_dictionary`. */
+    fun resultStaleDictionary(names: String): String = if (isEnglish)
+        "Dictionary in an old format: $names. In «Dictionaries», use «Reinstall» (or import it " +
+            "again) so an old form shows the modern entry."
+    else
+        "Dicionário em formato antigo: $names. Em «Dicionários», use «Reinstalar» (ou importe de " +
+            "novo) para que uma forma antiga mostre o verbete moderno."
     val btnUpdate: String get() = if (isEnglish) "🔄 Update" else "🔄 Atualizar"
     val updateDictError: String get() = if (isEnglish) "Error updating dictionary." else "Erro ao atualizar o dicionário."
     val catalogInfoConsulting: String get() = if (isEnglish) "Querying catalog information..." else "Consultando informações do catálogo..."

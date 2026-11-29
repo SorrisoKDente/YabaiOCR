@@ -2475,6 +2475,8 @@ private fun AboutTab(
                 style = MaterialTheme.typography.caption,
                 color = MaterialTheme.colors.onSurface,
             )
+            Spacer(modifier = Modifier.height(8.dp))
+            PixQrCode(Modifier.align(Alignment.CenterHorizontally))
             if (copied) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(

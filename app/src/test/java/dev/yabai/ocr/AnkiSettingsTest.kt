@@ -182,6 +182,45 @@ class AnkiSettingsTest {
     }
 
     /**
+     * The API switch is in AnkiDroid's advanced settings, and the toast has to name the path the
+     * reader will look for. It used to say «Enable API», which is not a name in AnkiDroid's screen;
+     * both languages now name the switch itself, «AnkiDroid API» (A7).
+     */
+    @Test
+    @Config(qualifiers = "pt-rBR")
+    fun `the test names the AnkiDroid switch in Portuguese`() {
+        installAnkiDroid(context).disabled = true
+        AppSettings(context).ankiPermissionAsked = true
+        val activity = phone()
+
+        activity.findViewById<Button>(R.id.btnAnkiTest).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val said = ShadowToast.getTextOfLatestToast().orEmpty()
+        assertTrue(
+            "the toast does not name the switch to turn on: $said",
+            said.contains("Avançado → API do AnkiDroid"),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS")
+    fun `the test names the AnkiDroid switch in English`() {
+        installAnkiDroid(context).disabled = true
+        AppSettings(context).ankiPermissionAsked = true
+        val activity = phone()
+
+        activity.findViewById<Button>(R.id.btnAnkiTest).performClick()
+        shadowOf(Looper.getMainLooper()).idle()
+
+        val said = ShadowToast.getTextOfLatestToast().orEmpty()
+        assertTrue(
+            "the toast does not name the switch to turn on: $said",
+            said.contains("Advanced → AnkiDroid API"),
+        )
+    }
+
+    /**
      * The one reason this screen can act on: an AnkiDroid that is installed, with the permission
      * denied. «Testar» says so **and** asks again — the deny on first open was respected, and coming
      * to this button is the user saying they want the card.

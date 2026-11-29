@@ -521,6 +521,27 @@ private fun InstalledTab(refreshKey: Int, onRefresh: () -> Unit) {
             Spacer(modifier = Modifier.height(10.dp))
         }
 
+        // The same live value the result window reads, so the two screens never disagree about
+        // which copies are old — including a reinstall started from the update notice.
+        val staleTitles = rememberStaleDictTitles(settings)
+        if (staleTitles.isNotEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                backgroundColor = MaterialTheme.colors.surface,
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(DesktopStrings.dictStaleHeader, style = MaterialTheme.typography.subtitle2, color = yabaiPalette().warning)
+                    Text(
+                        DesktopStrings.dictStaleBody(staleTitles.joinToString(", ")),
+                        style = MaterialTheme.typography.caption,
+                        color = MaterialTheme.colors.onSurface
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+
         if (updateAvailableMap.values.any { it }) {
             Button(
                 onClick = {
@@ -603,6 +624,7 @@ private fun InstalledTab(refreshKey: Int, onRefresh: () -> Unit) {
                     val catalogEntry = catalogEntryForDictionaryFile(file.name)
                     val isUpdating = updatingId == file.name
                     val hasUpdate = updateAvailableMap[file.name] == true
+                    val canReinstall = offersReinstall(info, catalogEntry)
 
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -682,7 +704,7 @@ private fun InstalledTab(refreshKey: Int, onRefresh: () -> Unit) {
                                         }
                                     }
 
-                                    if (hasUpdate || isUpdating) {
+                                    if (hasUpdate || canReinstall || isUpdating) {
                                         Button(
                                             onClick = {
                                                 updatingId = file.name
@@ -719,7 +741,13 @@ private fun InstalledTab(refreshKey: Int, onRefresh: () -> Unit) {
                                             enabled = !isUpdating,
                                             colors = ButtonDefaults.buttonColors(backgroundColor = yabaiPalette().button, contentColor = yabaiPalette().onButton)
                                         ) {
-                                            Text(if (isUpdating) DesktopStrings.updatingStatus else DesktopStrings.btnUpdate)
+                                            Text(
+                                                when {
+                                                    isUpdating -> DesktopStrings.updatingStatus
+                                                    hasUpdate -> DesktopStrings.btnUpdate
+                                                    else -> DesktopStrings.btnReinstall
+                                                }
+                                            )
                                         }
                                     }
 
@@ -1030,15 +1058,28 @@ internal fun checkCancelled(cancelled: () -> Boolean) {
 }
 
 /**
+ * Whether the installed card offers «Reinstall».
+ *
+ * R46e: a copy written before format 4 has no redirect target, and only a copy the catalogue can
+ * write again gets one. A hand-imported file has no source to download from, so its card only says
+ * so in the banner.
+ */
+internal fun offersReinstall(
+    info: DictionaryInfo?,
+    entry: DesktopDictionaryCatalog.Entry?,
+): Boolean = info?.outdated == true && entry != null
+
+/**
  * The files a catalogue entry owns, so the catalogue can remove exactly what its own button wrote.
  *
- * [downloadAndInstallDictionary] names the result `${entry.id}.yabai`; matching on that id keeps a
- * hand-imported dictionary that happens to be listed in the same folder out of the way.
+ * [downloadAndInstallDictionary] names the result `${entry.id}.yabai`, and
+ * [catalogEntryForDictionaryFile] is the rule that reads it back: the same one the card uses, so the
+ * two never disagree about which file belongs to an entry.
  */
 internal fun installedDictionaryFilesFor(
     entry: DesktopDictionaryCatalog.Entry,
     files: List<File>,
-): List<File> = files.filter { file -> file.nameWithoutExtension.equals(entry.id, ignoreCase = true) }
+): List<File> = files.filter { file -> catalogEntryForDictionaryFile(file.name)?.id == entry.id }
 
 internal fun downloadAndInstallDictionary(
     entry: DesktopDictionaryCatalog.Entry,

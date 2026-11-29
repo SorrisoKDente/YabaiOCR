@@ -10081,6 +10081,98 @@ Testes: **core 212** (186 executados, 26 pulados), **desktop 634** (628 executad
   provada por caixas sintéticas e o caminho do ML Kit por Robolectric, não por uma página
   fotografada. O blur de uma leitura de verdade no PP-OCR segue por conferir com `-Pppocr`.
 
+### R65 — O desktop avisa o dicionário de formato antigo e oferece «Reinstalar»  `[x]` (28/11/2026)
+
+**Pedido.** 兩膝 continuava respondendo com a própria entrada em vez de mostrar 両膝 e o verbete
+moderno, depois do R46e. O painel do Android já avisava que o dicionário foi compilado por uma versão
+antiga; o desktop não dizia nada — a busca parecia ter voltado a falhar.
+
+**Causa (medida, não deduzida).** Não é o código do R46e: o alvo do redirecionamento é um campo que só
+existe em cópias `compiledWith >= 4`, e o leitor só o lê nessas. Medido em 28/11/2026 na pasta
+`E:\Documentos\DicionariosJapones` desta máquina: `ggjz-pt.yabai` (**o filtro ativo, «Jitendex
+PT-BR»**) em 3, `jitendex.yabai` em 4, `jmdict-en` 4, `jmnedict` 4, `kanjidic-en` 3, `surasura` 3,
+`wty-ja-ja` 3, `onomatoproject` 3, `pixiv` 3. Ou seja: o dicionário que responde é uma cópia antiga; o
+que já tem o campo não é o que a busca usa. Reinstalar (ou importar de novo) é o que muda a resposta.
+
+**Correção.** `DesktopDictLoader.staleTitles` lê **só o `meta.json`** de cada cópia e devolve os títulos
+das antigas; o gerenciador mostra um cartão com esses nomes e, em cada dicionário vindo do catálogo,
+troca o botão por «Reinstalar», que usa o mesmo download/instalação do «Atualizar». A janela de
+resultado diz a mesma frase do painel do celular (`result_stale_dictionary`: «Dicionário em formato
+antigo: …»), acima das definições. Um dicionário importado de arquivo não tem de onde ser baixado: o
+aviso manda importar de novo, e o botão só aparece quando há entrada de catálogo.
+
+A entrada é reconhecida **só pelo id que o próprio instalador escreve** (`<id>.yabai`), nunca pelo
+começo do título: era por ali que um `jitendex-pt.yabai` importado à mão casava com o Jitendex inglês,
+e o «Reinstalar» baixava o dicionário inglês para `jitendex.yabai` enquanto a cópia antiga continuava
+antiga. É a mesma regra que a aba do catálogo já usava para saber quais arquivos são de uma entrada
+(`installedDictionaryFilesFor`), agora com uma implementação só. Efeito colateral aceito: um dicionário
+importado à mão com outro nome deixa de receber aviso de atualização — não há de onde baixá-lo. Os dicionários que o
+usuário desativou ficam fora da frase do resultado, como no celular.
+
+**Testes.** `DictionaryStaleTest` (5) cobre a deteção: a cópia anterior ao formato 4 é nomeada, a
+atual não, a desativada sai quando o chamador a nomeia, uma pasta sem dicionários fica calada, e um
+`.yabai` de arquivo único (que nenhum leitor daqui abre: `CompactDictionary.open` exige `meta.json`
+dentro da entrada) não é nomeado. `DictionaryCatalogMatchTest` (5) cobre a outra metade: o nome que o
+instalador escreve resolve a entrada, `jitendex-pt.yabai` importado à mão **não** é o Jitendex inglês
+e não ganha «Reinstalar», um nome que só contém um id não casa, o catálogo escreve de volta o mesmo
+arquivo, e a regra do botão. Mutações: `staleTitles` a devolver lista vazia derruba **1** —
+`a copy written before the redirect format is named`; e trocar `it.id.equals(stem, ignoreCase = true)`
+por `stem.contains(it.id.lowercase())` (a heurística antiga) derruba **3** — `a hand-imported
+jitendex-pt is not the English Jitendex`, `the installer's own file name is the catalogue entry` e
+`a name that merely contains an id is not that dictionary` —, provada pelo
+`.github/skills/yabai-regression/scripts/mutation-proof.ps1`, que conferiu o hash da restauração.
+Suítes: **desktop 680** (671 executados + 9 pulados) e **app 572** por variante, 0 falhas.
+
+**Medido.** Reinstalado pelo próprio `downloadAndInstallDictionary` em 28/11/2026, com o catálogo a
+reconhecer `ggjz-pt.yabai` pelo id: a cópia passou de `compiledWith=3` para 4, 「兩膝」 deixou de
+responder com o verbete que só aponta (definição `1. ⟶ 両膝`) e passou a responder `term=両膝`,
+`reading=りょうひざ`, `oldForm=true`, definição «ambos os joelhos»; o `staleTitles` deixou de nomear
+o «Jitendex PT-BR» (os outros cinco desta máquina continuam antigos).
+
+**Aviso ao vivo.** O aviso era uma fotografia tirada na abertura da janela (e o do gerenciador ficava
+chaveado pela lista de instalados), então reinstalar com a janela de resultado aberta deixava na tela
+uma linha que o usuário já tinha resolvido. Agora as duas telas leem `rememberStaleDictTitles`,
+alimentado por `watchDictionaryFolder`: um `WatchService` com a pasta registrada (no Windows,
+`ReadDirectoryChangesW`), sem varrer nada — quando o sistema avisa, só os `meta.json` são relidos, e o
+lote de uma instalação chega como **um** evento, não um por arquivo. Uma pasta que ainda não existe não
+pode ser registrada, e a janela aberta antes do primeiro dicionário instalado nunca passaria a
+acompanhar nada: nesse caso o **pai** é observado e o registro migra para a pasta assim que ela
+aparece — e volta para o pai se a pasta for removida com a janela aberta. Enquanto o pai é o
+registrado, só um evento que nomeia a pasta vale uma releitura, então o movimento de um arquivo
+vizinho qualquer não recarrega nada. O aviso é o mesmo para qualquer mudança na pasta, não só para
+cópias antigas (uma remoção também o atualiza, o que é o comportamento desejado).
+
+**Testes.** `DictionaryStaleNoticeTest` (4) prova só o watcher — quais cópias são nomeadas é o
+`DictionaryStaleTest`: a reinstalação (apagar a cópia antiga e escrever a nova) chega à janela; uma
+pasta **criada depois** de a janela abrir chega à janela e o watcher migra para dentro dela (o segundo
+evento só existe se a migração aconteceu); um watcher fechado — e fechado duas vezes, como no descarte
+da janela — para de chamar; e um pai que não é pasta vira watcher inerte, sem exceção. As duas
+classes montam o dicionário de teste por `DictionaryTestFolder.kt`, para não haver duas cópias do
+fixture. Mutações, provadas por `mutation-proof.ps1` (hash da restauração conferido):
+`runCatching { onChanged() }` → `runCatching { }` derruba **2** (`a reinstall in the folder reaches
+the window` e `a folder created after the window opened is followed`) e
+`var watching: Path = if (target.isDirectory) targetPath else parentPath` → `= targetPath` (o
+comportamento antigo, só a pasta) derruba **1** (`a folder created after the window opened is
+followed`). **Sem cobertura:** o Compose em si (`produceState` e o efeito que o alimenta) não é
+desenhado em teste nenhum do desktop, então o que se prova é o aviso do sistema e a leitura da pasta,
+não o pixel na tela; e o caso “pasta removida com a janela aberta” tem código mas não tem teste.
+
+### R66 — «Apoiar o projeto» diz o que é e mostra o QR do Pix  `[x]` (28/11/2026)
+
+**Pedido.** O texto dava a entender que doar comprava algo. Reescrito nos dois apps e nas duas
+línguas: «100% gratuito e sem paywall», todas as funções para todo mundo, feito por uma pessoa para
+estudar japonês, e «doe só se for possível para você».
+
+**O que mudou.** `donate_body` (`values/` e `values-en/`) e `donationBody` (`DesktopStrings`), com o
+mesmo texto. O QR code de `docs/pix-qr.png` passou a aparecer no celular (`drawable-nodpi/pix_qr.png`,
+`ImageView` no cartão do «Sobre») e no desktop (`src/main/resources/pix_qr.png`, `PixQrCode.kt`), ao
+lado da chave em texto que já existia.
+
+**Testes.** Nenhum: é texto e imagem, sem regra de comportamento. O `SettingsTabsTest` continua
+verde com a vista nova dentro de `pageAbout`, e o `ThemeWindowColorsTest` obrigou o aviso do R65 a usar
+`yabaiPalette().warning` em vez de um hex fixo. Não houve captura de tela: o QR e o texto não foram
+vistos renderizados.
+
 ---
 
 ## 28. Integração com o Anki — plano  (27/11/2026)
@@ -10128,8 +10220,8 @@ credencial de Anki, não pede conta: essa é a parte que torna a integração ba
 | A6 | `[x]` | **Botões no desktop**: janela de resultado, dicionário rápido e cartão do hover | fácil |
 | A7 | `[x]` | **Ajustes nos dois lados** (ativar, baralho, tipo de nota, endereço, etiquetas) e strings pt-BR/en | fácil |
 | A8 | `[x]` | **Fallback sem Anki**: TSV importável no desktop, `ACTION_SEND` de texto no Android | fácil |
-| A9 | `[ ]` | **Testes, prova de mutação e E2E** com Anki e AnkiDroid de verdade | médio |
-| A10 | `[ ]` | **Documentação**: README (×2), ARCHITECTURE (×2), AGENTS | fácil |
+| A9 | `[x]` | **Testes, prova de mutação e E2E** com Anki e AnkiDroid de verdade | médio |
+| A10 | `[x]` | **Documentação**: README (×2), ARCHITECTURE (×2), AGENTS | fácil |
 
 **Estado em 27/11/2026 — primeira fatia, só desktop.** Fecham A1 e A2: `AnkiNote`/`AnkiHtml`
 (escape, rubi sobre a `surface`, texto puro) e a fila JSON Lines com deduplicação por baralho + tipo +
@@ -10151,13 +10243,12 @@ e apaga para o «Desfazer»; a permissão e o `<queries>` estão no manifesto. A
 celular: palavra e frase chamam o mesmo caminho (fila → provider), com aviso no painel e «Desfazer»,
 e a permissão é pedida uma vez na tela principal. A8 fechou em 28/11/2026: o TSV escrito pelo código
 de produção foi importado no Anki e a coleção passou de 0 para **1 nota**, com os cinco campos e o
-HTML do `<b>` intactos (detalhes na seção do A8). A9 não fecha sem E2E com Anki e AnkiDroid de
-verdade; os dois caminhos diretos já correram aqui (AnkiConnect e AnkiDroid num emulador), e o que
-falta é a lista de mutações da seção A9. Hoje o que existe é teste de unidade, medido em 28/11/2026
-(19 no `:core`, 26 no `:desktop` e 49 no `:app` em Robolectric) e sete provas de mutação: rubi
-montado sobre a forma do dicionário, remoção da fila antes da confirmação, fila sem a chave de
-dedupe, duplicata guardada em vez de resolvida, queda para o `/api/v1` desligada, qualquer recusa do
-add-on tratada como duplicata e qualquer recusa tratada como resolvida.
+HTML do `<b>` intactos (detalhes na seção do A8). A9 e A10 fecharam em 28/11/2026:
+os dois caminhos diretos correram aqui (AnkiConnect contra o Anki da máquina e AnkiDroid num
+emulador), as **oito** linhas da tabela de mutações foram provadas — cada uma a derrubar o teste
+certo — e os testes focados do Anki, medidos na mesma data, são 19 no `:core`, 26 no `:desktop` e 49
+no `:app` em Robolectric (suítes inteiras: 232/666/570). O A10 escreveu a seção «Enviar cartões para
+o Anki» nos dois READMEs e as entradas de `core/anki/` e do fluxo do desktop nos dois ARCHITECTUREs.
 
 ### A1 — Modelo do cartão no `:core`
 
@@ -10262,7 +10353,7 @@ alternativa se o provider crescer.
 - Permissão `com.ichi2.anki.permission.READ_WRITE_DATABASE` declarada no manifesto e pedida em tempo
   de execução na primeira vez (Android 6+), a partir da tela principal. Negada = fallback do A8, não
   um botão que estoura.
-- O usuário também precisa de **«Configurações → Avançado → Ativar API do AnkiDroid»** ligado; sem
+- O usuário também precisa de **«Configurações → Avançado → API do AnkiDroid»** ligado; sem
   isso o provider responde vazio e a mensagem no painel tem de dizer exatamente isso, com o caminho.
 - Operações, com os nomes que o contrato publica: baralho em `Deck.CONTENT_ALL_URI` (consulta por
   `Deck.DECK_NAME`, cria com o mesmo campo se faltar); tipo de nota em `Model.CONTENT_URI` (consulta
@@ -10478,7 +10569,7 @@ pelo código de produção entrou no Anki como **1 nota** — o «Pronto quando�
   dedupe do primeiro campo é o que impede a nota de nascer duas vezes quando o AnkiDroid voltar.
 - O bom caminho fica com um passo só: nada disto aparece quando o AnkiConnect ou o provider respondem.
 
-Testes, medidos nesta máquina em 28/11/2026: `:core` **231** (205 executados + 26 pulados),
+Testes, medidos nesta máquina em 28/11/2026: `:core` **232** (206 executados + 26 pulados),
 `:desktop` **666** (657 + 9) e `:app` **570 por variante** (debug e release, 1140 no total), todos
 verdes. Da seção: `AnkiTsvTest` (4 — ordem das colunas, campo vazio, tab e mudanças de linha dentro de
 um campo, HTML preservado), `AnkiPanelTest` (7 — o ficheiro com a linha do cartão e o aviso a nomear o
@@ -10538,13 +10629,39 @@ qualquer mudança de comportamento. As regras que mais doem, e que a prova preci
 | `AnkiHtml` sem escape | o cartão com `<` na definição sai com `&lt;` |
 | rubi escrito com o kanji dentro do `<rt>` | `食（た）べました` vira `食<rt>食た</rt>` |
 | rubi montado sobre o `term` em vez da `surface` | o cartão de `食べました` sai com a forma do dicionário |
-| fila marcando `SENT` antes da resposta do Anki | nota perdida quando o envio falha |
-| dedupe sem o primeiro campo | a mesma palavra entra duas vezes |
-| cliente ignorando `error` do AnkiConnect | duplicata vira «adicionado» |
-| permissão do AnkiDroid não pedida | botão estoura em vez de cair no fallback |
+| fila a remover o cartão antes da resposta do Anki | nota perdida quando o envio falha |
+| dedupe sem o primeiro campo | duas palavras diferentes viram um cartão só |
+| cliente ignorando `error` do AnkiConnect | o motivo que o add-on deu se perde |
+| permissão do AnkiDroid não pedida | a permissão negada não é pedida outra vez |
 | `queries` sem o pacote do AnkiDroid | «não instalado» com o AnkiDroid instalado |
 
-- `core`: `AnkiNoteTest`, `AnkiHtmlTest`, `AnkiQueueTest` (sem rede, sem Android).
+**Provas feitas em 28/11/2026** — causa raiz reintroduzida no fonte, teste focado corrido, ficheiro
+restaurado e suíte verde de novo. As oito linhas da tabela estão provadas:
+
+| mutação reintroduzida | testes que caíram |
+| --- | --- |
+| `AnkiHtml.escape` a devolver o carácter sem entidade | 1 — `a definition with markup characters is escaped` |
+| rubi montado sobre o `term` em vez da `surface` | 4 — `the word field rubies the kanji of the surface, not of the dictionary form`, `an old form whose kanji are not in the surface gets no ruby`, `the sentence card keeps the context and bolds the first matched word`, `the plain text twin drops the markup and the empty fields` |
+| fila a remover o cartão antes da resposta do Anki | 5 — `a card made while Anki is closed is queued with the reason`, `a card the note type refuses stays queued with the add-on reason`, `the same word tapped twice while offline is one queued card`, `retrying sends what was waiting`, `retrying a card Anki calls a duplicate empties the queue` |
+| dedupe sem o primeiro campo (`keyOf`) | 2 — `two different words in the same deck are two cards`, `the queue drops the oldest cards past its ceiling` |
+| cliente ignorando o `error` do AnkiConnect | 1 — `an add-on answering with an error keeps the reason` |
+| `<queries>` sem `com.ichi2.anki` | 1 — `the manifest declares AnkiDroid's permission and its package query` |
+| rubi com o kanji dentro do `<rt>` | 3 — `the word field rubies the kanji of the surface, not of the dictionary form`, `the sentence card keeps the context and bolds the first matched word`, `the plain text twin drops the markup and the empty fields` |
+| permissão do AnkiDroid não pedida | 1 — `a denied permission is named and asked again` |
+
+A linha do dedupe estava com o teste errado na tabela: sem o primeiro campo a fila **funde palavras
+diferentes** num cartão só (não duplica a mesma), e nenhum teste dizia isso — quem acusava era o do
+teto, de raspão. `AnkiQueueTest` ganhou `two different words in the same deck are two cards`, que cai
+com a mutação. A linha da `SENT` também estava desatualizada: a fila não tem esse estado (só
+`PENDING`/`FAILED`); a causa real é o `AnkiSender` tirar o cartão da fila antes de o Anki responder.
+
+As duas últimas linhas fecharam na mesma data: o rubi com o kanji dentro do `<rt>` derruba **três**
+testes do `AnkiNoteTest` e a permissão não pedida derruba **um** do `AnkiSettingsTest`. A linha da
+permissão dizia «botão estoura em vez de cair no fallback»; medido, o botão não estoura — sem o
+pedido, a permissão negada simplesmente não volta a ser pedida, e é isso que o teste prende.
+
+- `core`: `AnkiNoteTest` (o HTML do cartão, escape e rubi), `AnkiTsvTest`, `AnkiQueueTest` (sem rede,
+  sem Android).
 - `desktop`: `AnkiConnectTest` com `HttpServer` local; o `AnkiClient` é interface, então a UI é testada
   com dublê.
 - `app`: `AnkiDroidGatewayTest` em Robolectric com provider de mentira; `AnkiButtonsTest` para os
@@ -10561,13 +10678,18 @@ qualquer mudança de comportamento. As regras que mais doem, e que a prova preci
 
 ### A10 — Documentação
 
-- `README.md`/`README.pt-BR.md`: uma seção curta «Enviar para o Anki» com os dois pré-requisitos
-  (add-on no desktop; API do AnkiDroid no celular) e o caminho de importação do TSV.
-- `ARCHITECTURE.md`/`.en.md`: `core/anki/` (modelo, HTML, fila), `AnkiConnect.kt`,
-  `AnkiDroidGateway.kt` e o fluxo «palavra/frase → nota → Anki» na tabela de fluxos.
-- `AGENTS.md`: contagem de testes nova, no mesmo formato dos números de hoje.
-- ROADMAP: mover cada item de `[ ]` para `[x]` com data, causa, arquivos, testes, mutações e evidência
-  — o formato dos itens acima, não este plano.
+Fechado em 28/11/2026.
+
+- `README.md`/`README.pt-BR.md`: seção «Sending cards to Anki»/«Enviar cartões para o Anki» com os
+  pré-requisitos (add-on AnkiConnect `2055492159` no desktop, API do AnkiDroid no celular), os passos
+  de configuração em cada app (**Ajustes → Sobre → Anki** no desktop, **Ajustes → Leitura → Anki** no
+  celular), o que o primeiro cartão cria, o «Testar conexão»/«Testar» e o caminho de importação do
+  TSV — com o limite de que o TSV não leva etiquetas.
+- `ARCHITECTURE.md`/`.en.md`: tabela `core/anki/` (`AnkiNote`, `AnkiHtml`, `AnkiQueue`, `AnkiTsv`) e
+  o fluxo «Anki no desktop» (painel → fila → AnkiConnect → aviso, com o TSV e a pasta no caminho de
+  falha). `AnkiConnect.kt`, `AnkiDroidGateway.kt` e o fluxo do Android já constavam do A7/A8.
+- `AGENTS.md`: contagens medidas nesta data (232 `:core`, 666 `:desktop`, 570 por variante no `:app`),
+  já no formato dos números de hoje.
 
 ### Ordem de execução
 
@@ -10581,7 +10703,7 @@ antes do próximo começar — a regra do topo deste arquivo.
 
 - **AnkiConnect exige o Anki aberto e o add-on instalado**; sem isso não há envio, e o aviso precisa
   dizer qual dos dois falta. O firewall do Windows pergunta uma vez na primeira execução do Anki.
-- **A API do AnkiDroid é opt-in** («Avançado → Ativar API») e a permissão é perigosa no papel: quem
+- **A API do AnkiDroid é opt-in** («Avançado → API do AnkiDroid») e a permissão é perigosa no papel: quem
   recusar cai no fallback, e o app nunca insiste sozinho.
 - **Duplicata é política do Anki**, não nossa: o cartão repetido é recusado pelo próprio Anki (ou pelo
   provider), e o painel repete o motivo em vez de inventar um «já existe» próprio.

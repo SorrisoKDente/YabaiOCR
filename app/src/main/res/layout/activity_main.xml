@@ -1023,6 +1023,17 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="13sp" />
 
+                    <ImageView
+                        android:id="@+id/pixQrCode"
+                        android:layout_width="180dp"
+                        android:layout_height="180dp"
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginTop="10dp"
+                        android:adjustViewBounds="true"
+                        android:contentDescription="@string/donate_pix_qr"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/pix_qr" />
+
                     <Button
                         android:id="@+id/btnDonateKofi"
                         android:layout_width="match_parent"

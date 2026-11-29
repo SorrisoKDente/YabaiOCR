@@ -79,6 +79,29 @@ object DesktopDictLoader {
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
 
+    /**
+     * Titles of the installed dictionaries whose meta was written by an older format.
+     *
+     * R46e's redirect target lives in a field that only `compiledWith >= REDIRECT_FORMAT` copies
+     * have, so an older copy answers 兩膝 with the entry that only points at 両膝. The manager says
+     * so and offers the reinstall; the fix reaches the copy only when it is written again.
+     *
+     * [skip] names the files the user disabled, so a screen that only shows what answers does not
+     * warn about a dictionary nobody is looking at.
+     */
+    fun staleTitles(directory: File, skip: Set<String> = emptySet()): List<String> {
+        if (!directory.isDirectory) return emptyList()
+        return directory.listFiles()
+            ?.filter { (it.extension == "yabai" || it.isDirectory) && it.name !in skip }
+            ?.mapNotNull { entry ->
+                runCatching { CompactDictionary.readMeta(File(entry, DictFiles.META)) }
+                    .getOrNull()
+                    ?.takeIf { it.outdated }
+                    ?.let { it.title.ifBlank { entry.nameWithoutExtension } }
+            }
+            .orEmpty()
+    }
+
     /** Names of the dictionaries installed in [directory], in the order the folder lists them. */
     fun installedTitles(directory: File): List<String> {
         if (!directory.isDirectory) return emptyList()
