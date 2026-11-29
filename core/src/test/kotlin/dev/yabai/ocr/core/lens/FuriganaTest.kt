@@ -277,7 +277,7 @@ class FuriganaTest {
             assertTrue(
                 "the picker would draw しょくいん again over the print in ${piece.text}",
                 listOf(dictionaryReading)
-                    .withoutPrintedReadings(piece.printed, { it.first }, { it.second })
+                    .withoutPrintedReadings(piece.printed)
                     .isEmpty(),
             )
         }

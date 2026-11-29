@@ -20,6 +20,142 @@ object RubyLayout {
     /** Air kept between the reading and the text it steps away from. */
     private const val AIR = 1f
 
+    /** One reading of a line: the stretch it covers and how many kana it is drawn with. */
+    data class LineReading(val from: Float, val to: Float, val characters: Int)
+
+    /**
+     * The places for every [readings] of one line, laid out as one strip with **one size**.
+     *
+     * Placing each reading on its own let two readings of the same column collide: a compound read
+     * by four kana beside two kanji is taller than the space those kanji take, so it ran into the
+     * next compound's reading and the page's own kanji cut it (脳内 のうない over 威力図 せいりょくず).
+     * The kana of the whole line are packed one after the other from the character each reading
+     * belongs to, so a short reading may give back the space a long neighbour needs — exactly the
+     * way a Japanese editor fits ruby to the line.
+     *
+     * The size is the glyph's own, shrunk when the kana would not fit the line, but never below
+     * [MIN_SIZE]: a line whose kana do not fit even then still draws, with the strip running past the
+     * end of the line — the bottom of a column, the right of a row — because losing the reading is
+     * worse. Empty only when there is nothing to place or the glyphs themselves are too small to
+     * read. A single reading keeps [spot]'s rule, with no neighbour to share the line with.
+     */
+    fun spots(
+        left: Float,
+        top: Float,
+        width: Float,
+        height: Float,
+        vertical: Boolean,
+        readings: List<LineReading>,
+        blocked: List<RubyBox> = emptyList(),
+    ): List<RubySpot> {
+        if (readings.isEmpty()) return emptyList()
+        if (readings.size == 1) {
+            val reading = readings.first()
+            return listOfNotNull(
+                spot(left, top, width, height, vertical, reading.from, reading.to, reading.characters, blocked),
+            )
+        }
+        if (width <= 0f || height <= 0f) return emptyList()
+        if (readings.any { it.characters <= 0 }) return emptyList()
+
+        val full = if (vertical) width * SIZE_RATIO else height * SIZE_RATIO
+        if (full < MIN_SIZE) return emptyList()
+
+        val lineStart = if (vertical) top else left
+        val lineEnd = if (vertical) top + height else left + width
+        val anchors = readings.map {
+            if (vertical) {
+                top + height * it.from.coerceIn(0f, 1f)
+            } else {
+                left + width * it.from.coerceIn(0f, 1f)
+            }
+        }
+        val suffix = IntArray(readings.size + 1)
+        for (index in readings.indices.reversed()) suffix[index] = suffix[index + 1] + readings[index].characters
+        // The room the kana from this reading on have left, per kana: the tightest one wins.
+        val room = readings.indices.minOf { (lineEnd - anchors[it]) / suffix[it] }
+        // A line whose kana do not fit even at the smallest legible size still draws: the strip may
+        // run past the end of the line — the bottom of a column, the right of a row — which is
+        // better than the whole line losing its reading.
+        val size = minOf(full, room).coerceAtLeast(MIN_SIZE)
+
+        /** Where each reading starts along the line at [at], packed in order and never overlapping. */
+        fun positions(at: Float): FloatArray {
+            val out = FloatArray(readings.size)
+            var cursor = lineStart
+            for (index in readings.indices) {
+                val reading = readings[index]
+                val desired = if (vertical) {
+                    anchors[index]
+                } else {
+                    left + width * (reading.from + reading.to) / 2f - at * reading.characters / 2f
+                }
+                val start = maxOf(desired, cursor)
+                out[index] = start
+                cursor = start + at * reading.characters
+            }
+            return out
+        }
+
+        fun band(at: Float): Pair<Float, Float> {
+            val starts = positions(at)
+            return starts.first() to starts.last() + at * readings.last().characters
+        }
+
+        if (vertical) {
+            fun attempt(at: Float, x: Float): List<RubySpot>? {
+                val starts = positions(at)
+                val out = starts.indices.map { RubySpot(x = x, y = starts[it], size = at, stacked = true) }
+                return out.takeIf { spots ->
+                    spots.indices.all { spots[it].isFree(readings[it].characters, blocked) }
+                }
+            }
+
+            val right = left + width
+            val (bandTop, bandBottom) = band(size)
+            attempt(size, right + width * 0.15f)?.let { return it }
+            shrunkToFit(size, freeWidth(blocked, right, toRight = true, bandTop, bandBottom))
+                ?.let { fitted -> attempt(fitted, right + AIR)?.let { return it } }
+            flushToFit(size, freeWidth(blocked, right, toRight = true, bandTop, bandBottom))
+                ?.let { fitted -> attempt(fitted, right)?.let { return it } }
+
+            attempt(size, left - width * 0.15f - size)?.let { return it }
+            shrunkToFit(size, freeWidth(blocked, left, toRight = false, bandTop, bandBottom))
+                ?.let { fitted -> attempt(fitted, left - AIR - fitted)?.let { return it } }
+            flushToFit(size, freeWidth(blocked, left, toRight = false, bandTop, bandBottom))
+                ?.let { fitted -> attempt(fitted, left - fitted)?.let { return it } }
+            return emptyList()
+        }
+
+        fun attempt(at: Float, y: Float): List<RubySpot>? {
+            val starts = positions(at)
+            val out = starts.indices.map {
+                RubySpot(
+                    x = starts[it] + at * readings[it].characters / 2f,
+                    y = y,
+                    size = at,
+                    stacked = false,
+                )
+            }
+            return out.takeIf { spots ->
+                spots.indices.all { spots[it].isFree(readings[it].characters, blocked) }
+            }
+        }
+
+        val (bandLeft, bandRight) = band(size)
+        attempt(size, top - size)?.let { return it }
+        shrunkToFit(size, freeHeight(blocked, top, toBottom = false, bandLeft, bandRight))
+            ?.let { fitted -> attempt(fitted, top - fitted)?.let { return it } }
+        flushToFit(size, freeHeight(blocked, top, toBottom = false, bandLeft, bandRight))
+            ?.let { fitted -> attempt(fitted, top - fitted)?.let { return it } }
+        attempt(size, top + height)?.let { return it }
+        shrunkToFit(size, freeHeight(blocked, top + height, toBottom = true, bandLeft, bandRight))
+            ?.let { fitted -> attempt(fitted, top + height)?.let { return it } }
+        flushToFit(size, freeHeight(blocked, top + height, toBottom = true, bandLeft, bandRight))
+            ?.let { fitted -> attempt(fitted, top + height)?.let { return it } }
+        return emptyList()
+    }
+
     /**
      * Where to draw [text] over [characters] characters of a line, or null when there is no room for
      * even a small reading on either side.
@@ -71,11 +207,15 @@ object RubyLayout {
             placed(size, right + width * 0.15f)?.let { return it }
             shrunkToFit(size, freeWidth(blocked, right, toRight = true, bandTop, bandBottom))
                 ?.let { fitted -> placed(fitted, right + AIR)?.let { return it } }
+            flushToFit(size, freeWidth(blocked, right, toRight = true, bandTop, bandBottom))
+                ?.let { fitted -> placed(fitted, right)?.let { return it } }
 
             // The other gutter, for a column that is the last one of its balloon.
             placed(size, left - width * 0.15f - size)?.let { return it }
             shrunkToFit(size, freeWidth(blocked, left, toRight = false, bandTop, bandBottom))
                 ?.let { fitted -> placed(fitted, left - AIR - fitted)?.let { return it } }
+            flushToFit(size, freeWidth(blocked, left, toRight = false, bandTop, bandBottom))
+                ?.let { fitted -> placed(fitted, left - fitted)?.let { return it } }
             return null
         }
 
@@ -95,8 +235,12 @@ object RubyLayout {
         placed(size, top - size)?.let { return it }
         shrunkToFit(size, freeHeight(blocked, top, toBottom = false, bandLeft, bandRight))
             ?.let { fitted -> placed(fitted, top - fitted)?.let { return it } }
+        flushToFit(size, freeHeight(blocked, top, toBottom = false, bandLeft, bandRight))
+            ?.let { fitted -> placed(fitted, top - fitted)?.let { return it } }
         placed(size, top + height)?.let { return it }
         shrunkToFit(size, freeHeight(blocked, top + height, toBottom = true, bandLeft, bandRight))
+            ?.let { fitted -> placed(fitted, top + height)?.let { return it } }
+        flushToFit(size, freeHeight(blocked, top + height, toBottom = true, bandLeft, bandRight))
             ?.let { fitted -> placed(fitted, top + height)?.let { return it } }
         return null
     }
@@ -112,6 +256,18 @@ object RubyLayout {
      */
     private fun shrunkToFit(size: Float, free: Float): Float? =
         if (!free.isFinite()) size else minOf(size, free - 2f * AIR).takeIf { it >= MIN_SIZE }
+
+    /**
+     * The reading squeezed into [free] room with no air at all, when the air is all that keeps it
+     * out, or null when that is not the case (or no longer legible).
+     *
+     * A middle column of a balloon has the page's own layout to fit into: the gap between two
+     * columns is as wide as the furigana a Japanese editor sets there — narrower than the reading
+     * plus its air, wide enough for the reading itself. Refusing that gap left every column that is
+     * not at the edge of a balloon without ruby, which is what the reader reported (R68).
+     */
+    private fun flushToFit(size: Float, free: Float): Float? =
+        if (!free.isFinite()) null else minOf(size, free).takeIf { it < size && it >= MIN_SIZE }
 
     /** Room from [edge] to the nearest box on that side, across [bandTop, bandBottom). */
     private fun freeWidth(

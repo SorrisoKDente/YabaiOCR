@@ -28,6 +28,108 @@ class PickerReadingLayoutTest {
         assertTrue(spot.stacked)
     }
 
+    /**
+     * R67: two readings of one column used to be placed on their own, each as long as its kana:
+     * のうない over 脳内 ran past the two kanji and せいりょくず started on top of it, cutting the
+     * first reading in half. They now share one size and are packed one after the other.
+     */
+    @Test
+    fun `two readings of one column share a size and never step on each other`() {
+        val spots = RubyLayout.spots(
+            left = 0f, top = 0f, width = 30f, height = 150f,
+            vertical = true,
+            readings = listOf(
+                RubyLayout.LineReading(from = 0f, to = 0.4f, characters = 4),
+                RubyLayout.LineReading(from = 0.4f, to = 1f, characters = 6),
+            ),
+        )
+
+        assertEquals(2, spots.size)
+        assertEquals(15f, spots[0].size, 0.001f)
+        assertEquals(spots[0].size, spots[1].size, 0.001f)
+        assertEquals(0f, spots[0].y, 0.001f)
+        // The first stack is four kana of 15 px, so the second starts where it ends, at its anchor.
+        assertEquals(60f, spots[1].y, 0.001f)
+    }
+
+    /** A line whose kana do not fit at the glyph size shrinks every reading of it together. */
+    @Test
+    fun `a line with more kana than space shrinks all its readings together`() {
+        val spots = RubyLayout.spots(
+            left = 0f, top = 0f, width = 30f, height = 120f,
+            vertical = true,
+            readings = listOf(
+                RubyLayout.LineReading(from = 0f, to = 0.5f, characters = 4),
+                RubyLayout.LineReading(from = 0.5f, to = 1f, characters = 6),
+            ),
+        )
+
+        assertEquals(2, spots.size)
+        assertEquals(10f, spots[0].size, 0.001f)
+        assertEquals(spots[0].size, spots[1].size, 0.001f)
+        assertEquals(60f, spots[1].y, 0.001f)
+        assertTrue(spots[1].y + spots[1].size * 6 <= 120f)
+    }
+
+    /**
+     * A line too short for even the smallest legible ruby used to lose all of it. The floor is the
+     * legibility size; the strip is allowed to run past the end of the column instead.
+     */
+    @Test
+    fun `a line too short for the smallest reading still draws it past the column`() {
+        val spots = RubyLayout.spots(
+            left = 0f, top = 0f, width = 30f, height = 60f,
+            vertical = true,
+            readings = listOf(
+                RubyLayout.LineReading(from = 0f, to = 0.5f, characters = 4),
+                RubyLayout.LineReading(from = 0.5f, to = 1f, characters = 6),
+            ),
+        )
+
+        assertEquals(2, spots.size)
+        // 7 px is the smallest reading the layout draws; 10 kana of it need 70 px in a 60 px column.
+        assertEquals(listOf(7f, 7f), spots.map { it.size })
+        assertEquals(30f, spots.last().y, 0.001f)
+        assertTrue("a tira tem de passar do fim da coluna", spots.last().y + spots.last().size * 6 > 60f)
+    }
+
+    /** The floor is not a vertical rule: a row keeps its ruby too instead of losing the line. */
+    @Test
+    fun `a row too narrow for the smallest reading still draws it past the row`() {
+        val spots = RubyLayout.spots(
+            left = 0f, top = 0f, width = 60f, height = 40f,
+            vertical = false,
+            readings = listOf(
+                RubyLayout.LineReading(from = 0f, to = 0.5f, characters = 4),
+                RubyLayout.LineReading(from = 0.5f, to = 1f, characters = 6),
+            ),
+        )
+
+        assertEquals(2, spots.size)
+        // 7 px is the smallest reading drawn; the second one ends at 71 px of a 60 px row.
+        assertEquals(listOf(7f, 7f), spots.map { it.size })
+        assertEquals(15f, spots.first().x, 0.001f)
+        assertTrue(
+            "a tira tem de passar do fim da linha",
+            spots.last().x + spots.last().size * 6 / 2f > 60f,
+        )
+    }
+
+    /** Glyphs too small for a legible reading get none: the floor must not enlarge ruby. */
+    @Test
+    fun `a line of glyphs too thin for ruby is left without readings`() {
+        val spots = RubyLayout.spots(
+            left = 0f, top = 0f, width = 10f, height = 120f,
+            vertical = true,
+            readings = listOf(
+                RubyLayout.LineReading(from = 0f, to = 0.5f, characters = 4),
+                RubyLayout.LineReading(from = 0.5f, to = 1f, characters = 6),
+            ),
+        )
+
+        assertTrue(spots.isEmpty())
+    }
+
     @Test
     fun `a reading of a row goes above, centred on its characters`() {
         val spot = RubyLayout.spot(
@@ -78,6 +180,49 @@ class PickerReadingLayoutTest {
         assertEquals(9f, spot.size, 0.001f)
         assertEquals(131f, spot.x, 0.001f)
         assertTrue(spot.stacked)
+    }
+
+    /**
+     * R68: the gap between two columns of a balloon is a printed kana wide — narrower than the
+     * reading plus its air, wide enough for the reading itself. It used to be refused, and every
+     * column that is not at the edge of a balloon stayed without ruby while the edge ones had it.
+     */
+    @Test
+    fun `a gutter the reading only fits without air still gets it`() {
+        val blocked = listOf(RubyBox(138f, 190f, 180f, 350f)) // 8 px of gutter
+        val spot = RubyLayout.spot(
+            left = 100f, top = 200f, width = 30f, height = 138f,
+            vertical = true, from = 0f, to = 0.25f, characters = 2,
+            blocked = blocked,
+        )!!
+
+        // 16.5 px with 1 px of air needs 18.5 of the 8 available; the reading itself fits.
+        assertEquals(8f, spot.size, 0.001f)
+        assertEquals(130f, spot.x, 0.001f)
+        assertTrue("o rubi encosta na coluna vizinha", spot.x + spot.size <= 138f)
+    }
+
+    /** R68: the same gap, in a line whose kana share one strip. */
+    @Test
+    fun `a line in a tight gutter still draws all its readings in it`() {
+        val spots = RubyLayout.spots(
+            left = 0f, top = 0f, width = 30f, height = 150f,
+            vertical = true,
+            readings = listOf(
+                RubyLayout.LineReading(from = 0f, to = 0.4f, characters = 4),
+                RubyLayout.LineReading(from = 0.4f, to = 1f, characters = 6),
+            ),
+            blocked = listOf(RubyBox(38f, 0f, 200f, 400f)), // 8 px of gutter
+        )
+
+        assertEquals(2, spots.size)
+        assertEquals(listOf(8f, 8f), spots.map { it.size })
+        for (spot in spots) {
+            assertEquals(30f, spot.x, 0.001f)
+            assertTrue("o rubi encosta na coluna vizinha", spot.x + spot.size <= 38f)
+        }
+        // Each stack starts at the character it reads; the shared size keeps them in the gap.
+        assertEquals(60f, spots[1].y, 0.001f)
     }
 
     /**

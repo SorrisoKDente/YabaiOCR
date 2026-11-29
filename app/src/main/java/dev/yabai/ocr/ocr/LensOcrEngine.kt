@@ -7,6 +7,7 @@ import dev.yabai.ocr.core.lens.FuriganaMode
 import dev.yabai.ocr.core.lens.LensClient
 import dev.yabai.ocr.core.lens.LensOptions
 import dev.yabai.ocr.core.lens.PixelBox
+import dev.yabai.ocr.core.lens.normalizedLine
 
 /**
  * Google Lens, the same engine family the Lens app uses. Highest accuracy on Japanese, including
@@ -44,15 +45,15 @@ class LensOcrEngine(
                 lines = block.lines.map { JapaneseText.normalize(it).trim() }.filter { it.isNotEmpty() },
                 rect = block.box?.scaledTo(scale, bitmap.width, bitmap.height),
                 pieces = block.pieces.mapNotNull { piece ->
-                    val pieceText = JapaneseText.normalize(piece.text).trim()
-                    if (pieceText.isEmpty()) return@mapNotNull null
+                    // The printed stretches are character offsets into the line as reported, so they
+                    // are carried onto the normalised text instead of dropped when it changes
+                    // length: dropping them brought the ruby drawn over the print back (R68).
+                    val line = normalizedLine(piece.text, piece.printed)
+                    if (line.text.isEmpty()) return@mapNotNull null
                     OcrPiece(
-                        text = pieceText,
+                        text = line.text,
                         rect = piece.box?.scaledTo(scale, bitmap.width, bitmap.height),
-                        // The printed stretches are character offsets into the line as reported.
-                        // If normalizing changed the text, they no longer point at the same
-                        // characters; dropping them is safer than skipping the wrong reading.
-                        printed = piece.printed.takeIf { pieceText.length == piece.text.length }.orEmpty(),
+                        printed = line.printed,
                     )
                 },
             )

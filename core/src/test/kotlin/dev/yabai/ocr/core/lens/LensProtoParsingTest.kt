@@ -205,36 +205,68 @@ class LensProtoParsingTest {
             "the raw lines still show what the recogniser saw",
             blocks.single().lines.contains("しょくいん"),
         )
-        // R57: the piece knows which characters the page already annotates, so the picker can skip
-        // the dictionary reading there instead of drawing a second one over the print.
+        // R57, tightened by R68: the piece knows which characters the page already annotates, and a
+        // piece the page annotates is left without dictionary readings altogether.
         assertEquals(
             listOf(PrintedReading(0, 1)),
             blocks.single().pieces.single().printed,
         )
     }
 
-    /** R57: the picker must not draw a dictionary reading over the page's own furigana. */
+    /** R57: a line the page does not annotate keeps every reading the dictionary hands it. */
     @Test
-    fun `readings the page already prints are not drawn again`() {
+    fun `a line the page does not annotate keeps every reading`() {
         val readings = listOf(0 to 2, 2 to 5, 5 to 6)
 
-        val kept = readings.withoutPrintedReadings(
-            printed = listOf(PrintedReading(0, 2), PrintedReading(5, 1)),
-            start = { it.first },
-            end = { it.second },
-        )
-
-        assertEquals(listOf(2 to 5), kept)
+        assertEquals(readings, readings.withoutPrintedReadings(emptyList()))
     }
 
+    /**
+     * R68, from the reported page: 小賢しい奴め, with こざかしい printed over 小賢 and やつ over 奴.
+     * Lens reported only the first reading as a line of its own — `printed` is (0, 2) and nothing
+     * else — so 奴 kept its dictionary reading (やつ), and it was drawn exactly on top of the printed
+     * one. A line the page sets loses all of them.
+     */
     @Test
-    fun `a printed reading covers the characters it was placed on`() {
-        val printed = listOf(PrintedReading(start = 1, count = 2))
+    fun `a line the page annotates loses the readings it did not report`() {
+        val readings = listOf(0 to 4, 4 to 5) // 小賢しい and 奴
 
-        assertTrue(printed.covers(start = 0, end = 2))
-        assertTrue(printed.covers(start = 2, end = 3))
-        assertFalse("a stretch before the reading is not covered", printed.covers(0, 1))
-        assertFalse("a stretch after the reading is not covered", printed.covers(3, 5))
+        assertTrue(
+            "the picker would draw やつ over the page's own furigana",
+            readings.withoutPrintedReadings(listOf(PrintedReading(0, 2))).isEmpty(),
+        )
+    }
+
+    /**
+     * R68: the marks are character offsets into the line as reported, and the text the UI shows is a
+     * different string — normalising drops the space a recogniser puts between two Japanese
+     * characters. Dropping the marks whenever the length changed left the picker with nothing to
+     * skip, and it drew its dictionary ruby on top of the print.
+     */
+    @Test
+    fun `a normalised line keeps the printed reading on its characters`() {
+        val line = normalizedLine("職員 さんに聞いた", listOf(PrintedReading(0, 2)))
+
+        assertEquals("職員さんに聞いた", line.text)
+        assertEquals(listOf(PrintedReading(0, 2)), line.printed)
+    }
+
+    /** The trim moves the offsets too: the marks are carried, not dropped. */
+    @Test
+    fun `a trimmed line keeps the printed reading on its characters`() {
+        val line = normalizedLine(" 職員さん ", listOf(PrintedReading(1, 2)))
+
+        assertEquals("職員さん", line.text)
+        assertEquals(listOf(PrintedReading(0, 2)), line.printed)
+    }
+
+    /** A stretch whose characters were all dropped covers nothing the user can see. */
+    @Test
+    fun `a printed reading over a dropped space is left out`() {
+        val line = normalizedLine("職 員", listOf(PrintedReading(1, 1)))
+
+        assertEquals("職員", line.text)
+        assertTrue(line.printed.isEmpty())
     }
 
     private fun blocksOf(lines: List<Pair<PixelBox, String>>): List<LensBlock> =

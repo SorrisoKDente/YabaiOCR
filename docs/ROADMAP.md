@@ -10173,6 +10173,136 @@ verde com a vista nova dentro de `pageAbout`, e o `ThemeWindowColorsTest` obrigo
 `yabaiPalette().warning` em vez de um hex fixo. Não houve captura de tela: o QR e o texto não foram
 vistos renderizados.
 
+### R67 — O rubi de um composto não invade a leitura seguinte  `[x]` (29/11/2026)
+
+**Pedido.** «A opção de rubi não está aparecendo furigana em alguns casos, mesmo tendo espaço entre
+as colunas. Às vezes os rubis se sobrepõem quando os kanjis são grandes e tem 2 juntos. Em um mangá
+por exemplo tinha 脳内威力図, onde o nounai ficava com o texto cortado pelo seiryokuzu. Tentar manter
+o mesmo espaço que o kanji quando for possível, colocar espaço entre a leitura do primeiro kanji e a
+do segundo e diminuir a fonte se for passar do tamanho, sem se sobrepor ao texto.»
+
+- **Causa.** Cada leitura era posicionada sozinha: o rubi vertical começava no topo do trecho do
+  composto e a pilha media `tamanho × kana`. 脳内 (のうない, 4 kana) ocupa 66 px numa coluna de 30 px
+  por kanji, então passava dos dois kanji; 威力図 (せいりょくず, 6 kana) começava 60 px abaixo, dentro
+  da pilha anterior — o *nounai* saía cortado pelo *seiryokuzu*. O rubi horizontal tinha o mesmo
+  problema, e uma leitura longa demais podia não caber em lado nenhum e sumir.
+- **Correção.** `RubyLayout.spots` (celular) e `PickerRuby.spots` (desktop) recebem todas as leituras
+  de uma linha e as desenham como uma tira só, com **um tamanho para a linha inteira**: os kana são
+  empacotados em ordem a partir do kanji de cada leitura, então uma leitura curta devolve ao vizinho
+  longo o espaço que não usa (りょく pode cobrir parte do 図), e a fonte só encolhe quando a soma de
+  todos os kana não cabe na linha. Os dois seletores passaram a chamar `spots`; a leitura isolada
+  continua usando `spot`, preservando o tamanho por largura de R60/R63.
+- **Piso de legibilidade.** O empacotamento não pode zerar o rubi: se a soma de todos os kana não
+  cabe nem no menor tamanho legível (7 px), o tamanho fica em 7 px e a tira é desenhada mesmo
+  passando do fim da linha — o pé da coluna ou a direita da linha horizontal —, em vez de a linha
+  inteira perder a leitura. Glifos finos demais para o menor rubi (`largura × 0,55 < 7 px`) continuam
+  sem leitura: o piso não pode *aumentar* a fonte acima do próprio kanji.
+- **Arquivos.** `app/.../overlay/PickerReadingLayout.kt`, `app/.../overlay/TextPickerOverlay.kt`,
+  `desktop/.../PickerReadings.kt`, `desktop/.../SegmentPickerWindow.kt`,
+  `app/src/test/.../PickerReadingLayoutTest.kt`, `desktop/src/test/.../PickerReadingsTest.kt`,
+  ARCHITECTURE/`.en.md`, AGENTS e ROADMAP.
+
+| mutação | teste que acusa |
+| --- | --- |
+| recolocar `val size = full` (tamanho por leitura, sem olhar a linha) | `two readings of one column share a size and never step on each other` e `a line with more kana than space shrinks all its readings together` — `PickerReadingsTest.kt` e `PickerReadingLayoutTest.kt` (2 em cada) |
+| voltar `val size = minOf(full, room)` sem o piso e o `return emptyList()` | `a line too short for the smallest reading still draws it past the column` e `a row too narrow for the smallest reading still draws it past the row` — `PickerReadingsTest.kt` e `PickerReadingLayoutTest.kt` (2 em cada) |
+| desligar a guarda de glifos finos (`if (false) return emptyList()`) | `a line of glyphs too thin for ruby is left without readings` — `PickerReadingsTest.kt` e `PickerReadingLayoutTest.kt` (1 em cada) |
+
+Testes: **desktop 685** (676 executados, 9 pulados), 0 falhas (`--rerun-tasks`); **app 577 por
+variante** (debug e release, 1154 no total), 0 falhas; core inalterado.
+
+- **Limite.** Nada foi visto em tela: os testes prendem tamanho, âncoras e ausência de sobreposição,
+  não os pixels desenhados. A divisão da leitura por kanji (のう/ない/せい/りょく/ず) não é feita
+  quando o dicionário não a justifica: o *strip* de のうない cobre os dois kanji e o de せいりょくず
+  cobre os três, que é o que o próprio mangá imprime.
+
+### R68 — O rubi não some na coluna do meio nem volta por cima do impresso  `[x]` (29/11/2026)
+
+**Pedido.** «Como pode ver no print, não está aparecendo o furigana quando o kanji está em uma
+coluna central. Também ainda está aparecendo furigana em cima de kanji que já tem furigana, como
+nesse exemplo do print em cima dos kanjis 小賢 e 奴 que já tinha furigana originalmente.»
+
+- **Causa 1 — a canaleta do meio.** A folga entre duas colunas de um balão é a largura do furigana
+  que o próprio mangá imprime ali (uns 8 px para um glifo de 20), mas o rubi só cabia numa canaleta
+  que comportasse `tamanho + 2 px de ar`. A coluna da ponta tem o balão vazio do lado de fora e
+  recebia rubi; a coluna do meio, entre duas colunas, falhava na direita e na esquerda pela mesma
+  conta de 2 px — e a linha inteira ficava sem leitura, com espaço visível entre as colunas.
+- **Correção 1.** `RubyLayout` (celular) e `PickerRuby` (desktop) ganharam `flushToFit`: quando o
+  tamanho encolhido com ar não chega ao piso de legibilidade, a mesma canaleta é tentada **sem ar**,
+  com a pilha encostada na coluna. O rubi continua sem invadir o vizinho (a conta usa a folga real) e
+  o piso de 7 px continua valendo: canaleta menor que o rubi legível segue vazia.
+- **Causa 2 — as marcas da furigana impressa.** As faixas que a página já imprime são deslocamentos
+  de caractere no texto **como o motor o reportou**. `LensOcrEngine` e `mlKitPieces` normalizavam a
+  linha (o espaço que o reconhecedor põe entre dois caracteres japoneses desaparece) e **jogavam as
+  marcas fora** quando o comprimento mudava. Sem elas o seletor não tinha o que pular e desenhava o
+  rubi do dicionário por cima do impresso — só nas linhas que o motor tinha espaçado ou aparado, que
+  é o que fazia o defeito aparecer num balão e não no vizinho (小賢しい奴め saía com o rubi dobrado,
+  私の報告書を não).
+- **Correção 2.** `JapaneseText.normalizeTrace` devolve o texto normalizado com o índice de origem de
+  cada caractere, e `normalizedLine` (core) leva as faixas impressas para os caracteres mantidos,
+  inclusive através do `trim`. Uma faixa que só cobria separador descartado some — não cobre nada que
+  o usuário veja. Os dois motores do app passam a usar `normalizedLine`; o descarte por comprimento
+  saiu. O PP-OCR, o Lens do desktop e o `LensResultBuilder` não normalizam a linha, e continuam como
+  estavam.
+- **Lacuna 3 — a leitura impressa não é obstáculo.** No desktop, as leituras que o motor viu como
+  linha própria saem das peças (correto: não são frase) e também **não** entravam nas caixas
+  bloqueadas. Quando a geometria de R57 não conseguia prendê-las ao kanji, o rubi do dicionário caía
+  justamente sobre elas. O seletor passou a bloquear também as linhas de kana que o resultado
+  reconheceu (`JapaneseText.isKanaOnly`), que é a forma da furigana impressa quando ela vem separada.
+  A caixa de uma linha que o motor não separou vem do **parágrafo** dela, e bloquear isso tiraria
+  o rubi do balão inteiro: `PickerRuby.readingBoxes` compara a espessura da caixa com a mediana dos
+  glifos das peças e descarta o que passar de 1,6× — no print, `(311,369,74,112)` sai e
+  `(278,426,10,43)` fica.
+- **Causa 4 — a marca parcial (o `やつ`).** A prova veio da página do print, com o Lens de
+  verdade (`AUTO`, prioridade `LENS,PP_OCR`, quem respondeu foi o Lens): 43 segmentos, 14 blocos. A
+  peça `小賢しい奴め` (259,434,17,104) sai com `printed=[PrintedReading(0,2)]` — só `こざかしい` sobre
+  `小賢` —, mas a página também imprime `やつ` sobre `奴`, e essa leitura nunca voltou como linha: o
+  único kana vizinho é `こざかさか` (278,426,10,43). A regra de R57 cortava só a leitura que cobria um
+  trecho impresso, então `やつ [4,5)` sobrevivia e o rubi caía em `x=278,55 y=503`, exatamente sobre
+  o `やつ` impresso. Nenhum teste antigo pegava isso: todos partiam de uma peça com a marca na
+  leitura que ia ser desenhada.
+- **Correção 4 — a linha inteira.** `withoutPrintedReadings` passou a decidir por **linha**: uma peça
+  que carrega qualquer marca impressa não recebe **nenhuma** leitura do dicionário. Não há segunda
+  fonte de verdade no texto — a leitura que o motor não viu não pode ser deduzida —, e o mangá
+  imprime o rubi da coluna inteira, então a peça anotada é da página. O `PrintedReading` continua
+  dizendo **onde** ela imprime; o predicado `covers` por caractere, que só existia para a regra
+  antiga, saiu com ela. O custo é uma linha anotada em parte perder as leituras das outras palavras;
+  o mesmo critério vale no celular (`FloatingOcrService.rubyPiece`) e no desktop
+  (`SegmentPickerWindow`).
+- **Prova com os dados reais.** Antes da correção o harness gravava, para `小賢しい奴め`, as duas
+  leituras do dicionário e um `SPOT` em `x=278,55 y=503`; depois, a mesma peça sai sem leitura
+  nenhuma e sem `SPOT`, e `接触を図るとは` — sem marca, porque a geometria não prendeu `せっしょくはか`
+  a ela — continua sem rubi por causa das caixas impressas. O harness temporário (`TmpPageDump.kt`)
+  saiu no fim da rodada; os números acima ficaram nos testes (`PickerReadingsTest` e
+  `LensProtoParsingTest`).
+- **Arquivos.** `core/.../jp/JapaneseText.kt`, `core/.../lens/LensModels.kt`,
+  `app/.../ocr/LensOcrEngine.kt`, `app/.../ocr/MlKitOcrEngine.kt`,
+  `app/.../overlay/PickerReadingLayout.kt`, `desktop/.../PickerReadings.kt`,
+  `core/src/test/.../LensProtoParsingTest.kt`, `app/src/test/.../PickerReadingLayoutTest.kt`,
+  `app/src/test/.../MlKitPiecesTest.kt`, `app/src/test/.../PrintedRubyTest.kt`,
+  `desktop/.../SegmentPickerWindow.kt`, `desktop/src/test/.../PickerReadingsTest.kt`,
+  ARCHITECTURE/`.en.md`, AGENTS e ROADMAP.
+
+| mutação | teste que acusa |
+| --- | --- |
+| sem o flush nos dois lados do desktop (`(null as Float?)`) | `a line in a tight gutter still draws all its readings in it` — `PickerReadingsTest` |
+| sem o flush nos dois lados do celular | `a gutter the reading only fits without air still gets it` e `a line in a tight gutter still draws all its readings in it` — `PickerReadingLayoutTest` (2) |
+| tirar as leituras impressas do `blocked` (`filter { false }`) | `the picker skips printed furigana and keeps ruby off the other text` — `PickerReadingsTest` (teste de fiação: prende a linha que as bloqueia) |
+| voltar a descartar as marcas quando o comprimento muda | `a normalised line keeps the printed reading on its characters` e `a trimmed line keeps...` — `LensProtoParsingTest` (2); `a normalised line keeps the stretch of the print where it moved` — `MlKitPiecesTest` (1) |
+| a regra volta a cortar só o trecho impresso (`filterNot { false }`) | `a line the page annotates loses the readings it did not report` — `LensProtoParsingTest`; `the recorded page says where its own furigana is` — `FuriganaTest` |
+| sem a guarda da caixa de parágrafo (`return kana`) | `a kana paragraph box does not take the balloon out of the ruby` — `PickerReadingsTest` |
+| o seletor deixa de passar as leituras impressas (`emptyList()`) | `the picker skips printed furigana and keeps ruby off the other text` — `PickerReadingsTest` (fiação) |
+
+Testes: **desktop 689** (680 executados, 9 pulados), **core 235** (209 executados, 26 pulados),
+**app 579 por variante** (1158 no total), 0 falhas (`--rerun-tasks`).
+
+- **Limite.** Nada foi visto em tela: os testes prendem tamanho, âncora, bloqueio e ausência de
+  sobreposição, não os pixels desenhados. A regra de linha precisa que o motor dê a marca de **uma**
+  leitura da peça; no print, `こざかしい` bastou para a peça inteira. Uma peça cujo rubi impresso o
+  motor perdeu por completo (nenhuma marca, nenhuma linha de kana) segue desenhando o rubi do
+  dicionário — não há como ver isso no texto. O outro lado da mesma regra: a peça anotada em parte
+  perde as leituras das palavras sem rubi, e isso foi aceito de propósito, com a página como
+  autoridade.
 ---
 
 ## 28. Integração com o Anki — plano  (27/11/2026)

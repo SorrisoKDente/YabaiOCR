@@ -495,18 +495,19 @@ private class BlockCanvasView(context: Context) : View(context) {
     /** The reading beside the characters it belongs to, on every column and row of the page. */
     private fun drawRuby(canvas: Canvas, block: PickerBlock, occupied: List<RubyBox>) {
         for (piece in block.pieces) {
-            for (reading in piece.readings) {
-                val spot = RubyLayout.spot(
-                    left = piece.rect.left.toFloat(),
-                    top = piece.rect.top.toFloat(),
-                    width = piece.rect.width().toFloat(),
-                    height = piece.rect.height().toFloat(),
-                    vertical = piece.vertical,
-                    from = reading.from,
-                    to = reading.to,
-                    characters = reading.text.length,
-                    blocked = occupied,
-                ) ?: continue
+            val spots = RubyLayout.spots(
+                left = piece.rect.left.toFloat(),
+                top = piece.rect.top.toFloat(),
+                width = piece.rect.width().toFloat(),
+                height = piece.rect.height().toFloat(),
+                vertical = piece.vertical,
+                readings = piece.readings.map {
+                    RubyLayout.LineReading(it.from, it.to, it.text.length)
+                },
+                blocked = occupied,
+            )
+            piece.readings.forEachIndexed { index, reading ->
+                val spot = spots.getOrNull(index) ?: return@forEachIndexed
                 drawReading(canvas, reading.text, spot)
             }
         }

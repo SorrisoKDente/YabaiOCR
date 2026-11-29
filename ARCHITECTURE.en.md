@@ -102,7 +102,7 @@ before quoting them.
 | file | role |
 | --- | --- |
 | `LensClient.kt` | OkHttp client for the Lens endpoint: sends PNG, receives protobuf, keeps the cookie jar |
-| `LensModels.kt` | `EncodedImage`, `PixelBox`, `LensSegment`, `LensBlock`, `LensResult`, `LensException` — the format **every** app layer consumes; `printedReadingsOf` finds printed furigana by geometry on the lines of **any** engine (Lens, PP-OCR, ML Kit — R64) |
+| `LensModels.kt` | `EncodedImage`, `PixelBox`, `LensSegment`, `LensBlock`, `LensResult`, `LensException` — the format **every** app layer consumes; `printedReadingsOf` finds printed furigana by geometry on the lines of **any** engine (Lens, PP-OCR, ML Kit — R64); `normalizedLine` carries those marks onto the normalised, trimmed line the app shows, and `withoutPrintedReadings` leaves a piece the page annotates without any dictionary reading (R68) |
 | `LensProto.kt` | hand-written protobuf reader (varint, fields, lengths) |
 | `LensResultBuilder.kt` | builds `LensResult` from the raw response, in reading order |
 | `FuriganaMode.kt` | `REMOVE` / `PARENTHESES`: what to do with the printed reading next to the kanji |
@@ -227,8 +227,8 @@ flags above.
 | `ScreenshotMethod.kt` | capture-method override (X11/Wayland/portal) via environment variable |
 | `KWinScreenshotCapture.kt` | primary path on KDE Wayland: `org.kde.KWin.ScreenShot2`, FD + raw QImage, fallback to the portal |
 | `PortalScreenshotCapture.kt` | KDE `Screenshot` portal (Wayland) over D-Bus; compatibility when ScreenShot2 is absent |
-| `SegmentPickerWindow.kt` | full-screen picker: draws the boxes and returns the chosen segment |
-| `PickerBoxes.kt` / `PickerReadings.kt` / `PickerWindowPlacement.kt` | box geometry, picker readings and window placement; ruby is not drawn over printed furigana or another piece of text and shrinks to fit the gap before giving up (R57, R58, R64) |
+| `SegmentPickerWindow.kt` | full-screen picker: draws the boxes and returns the chosen segment; hands ruby the pieces **and** the printed readings the engine saw as a line of their own, so it never draws on them, paragraph boxes already left out (R57, R68) |
+| `PickerBoxes.kt` / `PickerReadings.kt` / `PickerWindowPlacement.kt` | box geometry, picker readings and window placement; ruby is not drawn over printed furigana or another piece of text, shrinks to fit the gap before giving up, and the readings of one line share a size and a strip, never overlapping, and a kana box much thicker than the page's glyphs is not a reading and does not take the balloon out of the ruby (R57, R58, R64, R67, R68) |
 | `RegionSelectionWindow.kt` | manual crop with handles (`CropHandle`) |
 
 ### Hover
@@ -324,7 +324,7 @@ worth knowing:
 | --- | --- |
 | `OcrDispatcher.kt` | picks the engine: Lens, ML Kit, PP-OCRv6; `AUTO` walks the priority with fallback |
 | `OcrEngine.kt` | contract (`OcrEngine`) and result (`OcrOutcome`, `OcrBlock`, `OcrPiece`) |
-| `LensOcrEngine.kt` | Lens over a `Bitmap` (resize, encode, call the core) |
+| `LensOcrEngine.kt` | Lens over a `Bitmap` (resize, encode, call the core); the normalised line keeps the printed-furigana marks on the right characters (`normalizedLine`, R68) |
 | `MlKitOcrEngine.kt` | offline Japanese ML Kit, grouping lines with `BlockColumns` and marking the printed furigana (`mlKitPieces`, R64) |
 | `ImagePreparer.kt` | resizes/upscales crops before OCR |
 
@@ -346,7 +346,7 @@ worth knowing:
 | `overlay/ResultOverlay.kt` | result panel (text, translation, actions, dictionary; the wait for a reading is the shared thin bar — R48m, R57) |
 | `overlay/LoadingBar.kt` | the thin wait bar (spinner, weighted label and red «Cancel» beside it), shared by the panel and the camera (R57) |
 | `overlay/TextPickerOverlay.kt` | segment picker over the capture, with the page turned into the phone's frame (R48g), the action bar and the hint following that turn (R48g, R48h), ruby that steps aside, or shrinks into the gap, instead of covering another piece of text (R57, R58), and a red «Cancel» (R60) |
-| `overlay/PickerDecision.kt` / `PickerTargets.kt` / `PickerZoom.kt` / `PickerReadingLayout.kt` / `PickerReading.kt` / `PageTurn.kt` | "always show the picker" rule, touch targets, zoom, readings (never over printed furigana or the next piece; shrinking into a narrow gap — R57, R58; ruby sized by the column's width, not by the kana count — R60) and the page's turn into the phone's frame (R48g) |
+| `overlay/PickerDecision.kt` / `PickerTargets.kt` / `PickerZoom.kt` / `PickerReadingLayout.kt` / `PickerReading.kt` / `PageTurn.kt` | "always show the picker" rule, touch targets, zoom, readings (never over printed furigana or the next piece; shrinking into a narrow gap — R57, R58, R67; the gutter between two columns gets the reading with no air when the air is what made it vanish — R68; ruby sized by the column's width, not by the kana count — R60) and the page's turn into the phone's frame (R48g) |
 | `overlay/RegionOverlay.kt` | manual crop |
 | `overlay/AppPickerOverlay.kt` | AI app choice |
 | `overlay/KanjiOverlay.kt` / `KanjiCardText.kt` | kanji card (strokes, readings, compounds) |

@@ -28,6 +28,93 @@ class PickerReadingsTest {
         assertEquals(false, spot.stacked)
     }
 
+    /**
+     * R67: two readings of one column used to be placed on their own, each as long as its kana:
+     * のうない over 脳内 ran past the two kanji and せいりょくず started on top of it, cutting the
+     * first reading in half. They now share one size and are packed one after the other.
+     */
+    @Test
+    fun `two readings of one column share a size and never step on each other`() {
+        val spots = PickerRuby.spots(
+            spans = listOf(Rectangle(0, 0, 30, 60), Rectangle(0, 60, 30, 90)),
+            vertical = true,
+            characters = listOf(4, 6),
+        )
+
+        assertEquals(2, spots.size)
+        assertEquals(15f, spots[0].size, 0.01f)
+        assertEquals(spots[0].size, spots[1].size, 0.01f)
+        assertEquals(0f, spots[0].y, 0.01f)
+        // The first stack is four kana of 15 px, so the second starts where it ends, at its anchor.
+        assertEquals(60f, spots[1].y, 0.01f)
+    }
+
+    /** A line whose kana do not fit at the glyph size shrinks every reading of it together. */
+    @Test
+    fun `a line with more kana than space shrinks all its readings together`() {
+        val spots = PickerRuby.spots(
+            spans = listOf(Rectangle(0, 0, 30, 60), Rectangle(0, 60, 30, 60)),
+            vertical = true,
+            characters = listOf(4, 6),
+        )
+
+        assertEquals(2, spots.size)
+        assertEquals(10f, spots[0].size, 0.01f)
+        assertEquals(spots[0].size, spots[1].size, 0.01f)
+        assertEquals(60f, spots[1].y, 0.01f)
+        assertTrue(spots[1].y + spots[1].size * 6 <= 120f)
+    }
+
+    /**
+     * A line too short for even the smallest legible ruby used to lose all of it. The floor is the
+     * legibility size; the strip is allowed to run past the end of the column instead.
+     */
+    @Test
+    fun `a line too short for the smallest reading still draws it past the column`() {
+        val spots = PickerRuby.spots(
+            spans = listOf(Rectangle(0, 0, 30, 30), Rectangle(0, 30, 30, 30)),
+            vertical = true,
+            characters = listOf(4, 6),
+        )
+
+        assertEquals(2, spots.size)
+        // 7 px is the smallest reading the layout draws; 10 kana of it need 70 px in a 60 px column.
+        assertEquals(listOf(7f, 7f), spots.map { it.size })
+        assertEquals(30f, spots.last().y, 0.01f)
+        assertTrue("a tira tem de passar do fim da coluna", spots.last().y + spots.last().size * 6 > 60f)
+    }
+
+    /** The floor is not a vertical rule: a row keeps its ruby too instead of losing the line. */
+    @Test
+    fun `a row too narrow for the smallest reading still draws it past the row`() {
+        val spots = PickerRuby.spots(
+            spans = listOf(Rectangle(0, 0, 30, 40), Rectangle(30, 0, 30, 40)),
+            vertical = false,
+            characters = listOf(4, 6),
+        )
+
+        assertEquals(2, spots.size)
+        // 7 px is the smallest reading drawn; the second one ends at 71 px of a 60 px row.
+        assertEquals(listOf(7f, 7f), spots.map { it.size })
+        assertEquals(15f, spots.first().x, 0.01f)
+        assertTrue(
+            "a tira tem de passar do fim da linha",
+            spots.last().x + spots.last().size * 6 / 2f > 60f,
+        )
+    }
+
+    /** Glyphs too small for a legible reading get none: the floor must not enlarge ruby. */
+    @Test
+    fun `a line of glyphs too thin for ruby is left without readings`() {
+        val spots = PickerRuby.spots(
+            spans = listOf(Rectangle(0, 0, 10, 60), Rectangle(0, 60, 10, 60)),
+            vertical = true,
+            characters = listOf(4, 6),
+        )
+
+        assertTrue(spots.isEmpty())
+    }
+
     @Test
     fun `ruby of vertical text goes to the right gutter, stacked`() {
         val spot = PickerRuby.spot(Rectangle(100, 100, 30, 120), vertical = true, characters = 3)!!
@@ -113,6 +200,46 @@ class PickerReadingsTest {
         assertTrue(spot.stacked)
     }
 
+    /**
+     * R68: the gap between two columns of a balloon is a printed kana wide — narrower than the
+     * reading plus its air, wide enough for the reading itself. It used to be refused, and every
+     * column that is not at the edge of a balloon stayed without ruby.
+     */
+    @Test
+    fun `a gutter the reading only fits without air still gets it`() {
+        val spot = PickerRuby.spot(
+            Rectangle(100, 100, 30, 120),
+            vertical = true,
+            characters = 3,
+            blocked = listOf(Rectangle(138, 95, 50, 130)), // 8 px of gutter
+        )!!
+
+        // 16.5 px with 1 px of air needs 18.5 of the 8 available; the reading itself fits.
+        assertEquals(8f, spot.size, 0.01f)
+        assertEquals(130f, spot.x, 0.01f)
+        assertTrue("o rubi encosta na coluna vizinha", spot.x + spot.size <= 138f)
+    }
+
+    /** R68: the same gap, in a line whose kana share one strip. */
+    @Test
+    fun `a line in a tight gutter still draws all its readings in it`() {
+        val spots = PickerRuby.spots(
+            spans = listOf(Rectangle(0, 0, 30, 60), Rectangle(0, 60, 30, 90)),
+            vertical = true,
+            characters = listOf(4, 6),
+            blocked = listOf(Rectangle(38, 0, 200, 400)), // 8 px of gutter
+        )
+
+        assertEquals(2, spots.size)
+        assertEquals(listOf(8f, 8f), spots.map { it.size })
+        for (spot in spots) {
+            assertEquals(30f, spot.x, 0.01f)
+            assertTrue("o rubi encosta na coluna vizinha", spot.x + spot.size <= 38f)
+        }
+        // Each stack starts at the character it reads; the shared size keeps them in the gap.
+        assertEquals(60f, spots[1].y, 0.01f)
+    }
+
     /** A full-size reading may sit closer than the usual 15% offset to avoid the next column. */
     @Test
     fun `a full-size reading hugs the run when the usual offset does not fit`() {
@@ -125,6 +252,56 @@ class PickerReadingsTest {
 
         assertEquals(16.5f, spot.size, 0.01f)
         assertEquals(131f, spot.x, 0.01f)
+    }
+
+    /**
+     * R68, on the reported page's own numbers: 接触を図るとは with the page's せっしょく / はか printed
+     * to its left. Lens reported that reading as a line but the geometry did not attach it — the
+     * piece carries no mark — so the printed kana themselves are what keeps the dictionary ruby off
+     * it: the right gutter is the next column (4 px), the left one is the print.
+     */
+    @Test
+    fun `ruby keeps off a printed reading the marks could not attach`() {
+        val spots = PickerRuby.spots(
+            spans = listOf(Rectangle(311, 374, 14, 30), Rectangle(311, 419, 14, 16)),
+            vertical = true,
+            characters = listOf(5, 2),
+            blocked = listOf(
+                Rectangle(259, 434, 17, 104), // 小賢しい奴め
+                Rectangle(297, 373, 9, 60), // せっしょくはか, the page's own furigana
+                Rectangle(329, 374, 15, 62), // 見る前に
+            ),
+        )
+
+        assertTrue("o rubi caiu sobre a leitura impressa: $spots", spots.isEmpty())
+        // Not vacuous: with the print out of the way the same line does get its ruby.
+        assertTrue(
+            "a caixa impressa não é o que segura o rubi: sem ela também não desenha",
+            PickerRuby.spots(
+                spans = listOf(Rectangle(311, 374, 14, 30), Rectangle(311, 419, 14, 16)),
+                vertical = true,
+                characters = listOf(5, 2),
+                blocked = listOf(Rectangle(259, 434, 17, 104), Rectangle(329, 374, 15, 62)),
+            ).isNotEmpty(),
+        )
+    }
+
+    /**
+     * R68: a kana line reported without its own geometry carries its paragraph's box, which can
+     * span the whole balloon. Blocking that would take every reading of the balloon out of the ruby,
+     * so a box much thicker than the page's glyphs is not a printed reading.
+     */
+    @Test
+    fun `a kana paragraph box does not take the balloon out of the ruby`() {
+        val glyph = Rectangle(259, 434, 17, 104) // 小賢しい奴め: one glyph thick
+        val reading = Rectangle(278, 426, 10, 43) // こざかさか, the page's printed reading
+        val narrow = Rectangle(297, 373, 9, 60) // せっしょくはか
+        val paragraph = Rectangle(311, 369, 74, 112) // the paragraph the box fell back to
+
+        assertEquals(
+            listOf(reading, narrow),
+            PickerRuby.readingBoxes(listOf(reading, narrow, paragraph), listOf(glyph)),
+        )
     }
 
     @Test
@@ -214,7 +391,15 @@ class PickerReadingsTest {
         )
         assertTrue(
             "the scan draws ruby without knowing where the rest of the text is",
-            source.contains("PickerRuby.spot(span, vertical, reading.text.length, blocked,"),
+            source.contains("PickerRuby.spots(") && source.contains("blocked = blocked,"),
+        )
+        assertTrue(
+            "the printed readings the recogniser saw are not obstacles, so ruby can land on them",
+            source.contains("JapaneseText.isKanaOnly(it.text)"),
+        )
+        assertTrue(
+            "the kana lines would be blocked even when the box is a paragraph, not a reading",
+            source.contains("PickerRuby.readingBoxes("),
         )
     }
 

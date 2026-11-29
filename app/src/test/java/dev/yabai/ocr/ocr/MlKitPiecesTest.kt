@@ -33,17 +33,21 @@ class MlKitPiecesTest {
         assertTrue("a reading has nothing to annotate itself", pieces[1].printed.isEmpty())
     }
 
+    /**
+     * R68: the space ML Kit puts between two Japanese characters disappears in the normalised text,
+     * and the printed stretch has to travel with its characters. Dropping it whenever the line got
+     * shorter left the picker nothing to skip, and it drew its ruby over the print.
+     */
     @Test
-    fun `a normalised line that got shorter does not claim a moved stretch`() {
-        // The space between the two kanji disappears in the normalised text: the offsets no longer
-        // point at the same characters, and naming the wrong ones would hide a real reading.
+    fun `a normalised line keeps the stretch of the print where it moved`() {
         val pieces = mlKitPieces(
             listOf(
-                "職 員さん" to Rect(0, 100, 200, 140),
-                "しょくいん" to Rect(0, 80, 90, 96),
+                "職員 さんに聞いた" to Rect(0, 100, 200, 140),
+                "しょくいん" to Rect(0, 80, 40, 96),
             ),
         )
 
-        assertTrue(pieces[0].printed.isEmpty())
+        assertEquals("職員さんに聞いた", pieces[0].text)
+        assertEquals(listOf(PrintedReading(0, 2)), pieces[0].printed)
     }
 }

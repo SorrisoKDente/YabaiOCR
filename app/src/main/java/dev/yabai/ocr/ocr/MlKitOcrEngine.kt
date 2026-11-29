@@ -12,6 +12,7 @@ import dev.yabai.ocr.core.jp.JapaneseText
 import dev.yabai.ocr.core.layout.BlockColumns
 import dev.yabai.ocr.core.layout.ReadingOrder
 import dev.yabai.ocr.core.lens.PixelBox
+import dev.yabai.ocr.core.lens.normalizedLine
 import dev.yabai.ocr.core.lens.printedReadingsOf
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -134,23 +135,17 @@ class MlKitOcrEngine : OcrEngine {
  * geometry that finds it there finds it here too, and the picker can leave the print alone (R64).
  * The text is untouched: only where the print already sits is recorded.
  *
- * A normalised line shorter than the one the engine reported has moved its characters, so the
- * stretches no longer point at the same kanji; those are dropped rather than pinning a reading to
- * the wrong ones, as the Lens engine does.
+ * A normalised line is not the string the engine reported — the spaces between Japanese characters
+ * go — so the stretches are carried onto the kept characters rather than dropped when the length
+ * changes; dropping them brought the picker's ruby down onto the print again (R68).
  */
 internal fun mlKitPieces(lines: List<Pair<String, Rect?>>): List<OcrPiece> {
     val printed = printedReadingsOf(
         lines.map { (text, box) -> text to box?.let { PixelBox(it.left, it.top, it.width(), it.height()) } },
     )
     return lines.mapIndexedNotNull { index, (text, box) ->
-        val pieceText = JapaneseText.normalize(text).trim()
-        if (pieceText.isEmpty() || box == null) return@mapIndexedNotNull null
-        OcrPiece(
-            pieceText,
-            box,
-            printed = printed[index].orEmpty()
-                .takeIf { pieceText.length == text.length }
-                .orEmpty(),
-        )
+        val line = normalizedLine(text, printed[index].orEmpty())
+        if (line.text.isEmpty() || box == null) return@mapIndexedNotNull null
+        OcrPiece(line.text, box, printed = line.printed)
     }
 }

@@ -1297,7 +1297,7 @@ class FloatingOcrService : Service(), OverlayController.Callbacks {
         // The page's own furigana is already where a reading would go; a second one would cover the
         // print and say the same thing twice (R57).
         val readings = engine.readings(piece.text, engine.lookup(piece.text, only = only), only)
-            .withoutPrintedReadings(piece.printed, { it.start }, { it.end })
+            .withoutPrintedReadings(piece.printed)
         if (readings.isEmpty()) return null
         return PickerPiece(
             rect = piece.rect,

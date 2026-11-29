@@ -1,6 +1,14 @@
 package dev.yabai.ocr.core.jp
 
 /**
+ * Normalised text and, for each of its characters, the index in the raw text it came from.
+ *
+ * [origin] has exactly one entry per character of [text], so an offset can be carried from the raw
+ * line to the normalised one character by character.
+ */
+class Trace(val text: String, val origin: IntArray)
+
+/**
  * Cleanup pass for Japanese OCR output.
  *
  * Word-level recognisers insert ASCII spaces between tokens, which is right for Latin script but
@@ -11,10 +19,20 @@ object JapaneseText {
 
     private val SPACE_RUN = Regex("[ \\t\\u3000]+")
 
-    fun normalize(raw: String): String {
-        if (raw.isEmpty()) return raw
+    fun normalize(raw: String): String = if (raw.isEmpty()) raw else normalizeTrace(raw).text
 
+    /**
+     * [normalize] plus, for every character it keeps, the index in [raw] it came from.
+     *
+     * The stretches the page prints a reading over are character offsets into the line as the
+     * recogniser reported it, and normalising the line moves them — a space between two Japanese
+     * characters disappears. A caller that has to keep using those stretches needs the mapping, not
+     * just the text (R68).
+     */
+    fun normalizeTrace(raw: String): Trace {
         val out = StringBuilder(raw.length)
+        val origin = IntArray(raw.length)
+        var kept = 0
         var i = 0
         while (i < raw.length) {
             val c = raw[i]
@@ -27,14 +45,16 @@ object JapaneseText {
                     // Drop the whole run: Japanese does not separate words with spaces.
                 } else {
                     out.append(' ')
+                    origin[kept++] = i
                 }
                 i = j
             } else {
                 out.append(c)
+                origin[kept++] = i
                 i++
             }
         }
-        return out.toString()
+        return Trace(out.toString(), origin.copyOf(kept))
     }
 
     /** Collapses space runs and trims, without the CJK-aware joining. */

@@ -29,8 +29,8 @@ class PrintedRubyTest {
 
         val engine = source("src/main/java/dev/yabai/ocr/ocr/LensOcrEngine.kt")
         assertTrue(
-            "normalizing the text can shift the printed offsets and skip the wrong reading",
-            engine.contains("takeIf { pieceText.length == piece.text.length }"),
+            "normalizing the text moves the printed offsets: they have to travel with the characters",
+            engine.contains("normalizedLine(piece.text, piece.printed)"),
         )
     }
 

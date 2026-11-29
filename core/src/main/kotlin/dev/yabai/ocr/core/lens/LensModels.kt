@@ -1,5 +1,6 @@
 package dev.yabai.ocr.core.lens
 
+import dev.yabai.ocr.core.jp.JapaneseText
 import dev.yabai.ocr.core.layout.ReadingOrder
 
 /** Image bytes already encoded for transport, plus the dimensions they really have. */
@@ -19,32 +20,70 @@ data class PixelBox(val x: Int, val y: Int, val width: Int, val height: Int) {
 /**
  * A stretch of a line the page itself already prints a reading over, in characters.
  *
- * The picker draws readings from the dictionary, and drawing one over characters that already carry
- * a printed reading would double the ruby and cover the print. [start] is the first character and
- * [count] how many it spans.
+ * The picker draws readings from the dictionary, and a line that already carries a printed reading is
+ * left alone — drawing one over it would double the ruby and cover the print. [start] is the first
+ * character and [count] how many it spans. The stretch also says which line the page annotates, even
+ * when the dictionary only offers readings for other characters of it (R68).
  */
-data class PrintedReading(val start: Int, val count: Int) {
-
-    /** True when the characters `[start, end)` are at least partly covered by this reading. */
-    fun covers(start: Int, end: Int): Boolean = start < this.start + count && this.start < end
-}
-
-/** True when any of the page's own readings covers the characters `[start, end)`. */
-fun List<PrintedReading>.covers(start: Int, end: Int): Boolean = any { it.covers(start, end) }
+data class PrintedReading(val start: Int, val count: Int)
 
 /**
- * The readings worth drawing for a piece: the ones the page does not already print itself.
+ * The readings worth drawing for a piece: none at all when the page already prints its furigana.
  *
- * [start] and [end] read the character span of one reading, which is what the dictionary hands out
- * (the mobile and the desktop picker use different shapes for the same thing). A reading that even
- * partly covers printed furigana is dropped: the print is already there, and a second reading over it
- * would double the ruby and cover the page (R57).
+ * A line the page annotates loses **every** reading the dictionary would draw on it, not only the
+ * ones over the printed characters. The recogniser does not always report each printed reading as a
+ * line of its own, and there is no second source of truth at this level: on the reported page the
+ * print gives こざかしい over 小賢 and やつ over 奴, Lens returned only the first as a line, so 奴 kept
+ * its dictionary reading (やつ) and it was drawn on top of the printed one. A line whose furigana the
+ * page sets is set by the page; a second reading on it is the duplication the reader reported (R68).
+ *
+ * The cost is a line printed with ruby on some characters and not others: its remaining dictionary
+ * readings are lost. Manga sets the ruby of a whole column, so the page is the better authority
+ * whenever it annotates one.
  */
-fun <T> List<T>.withoutPrintedReadings(
-    printed: List<PrintedReading>,
-    start: (T) -> Int,
-    end: (T) -> Int,
-): List<T> = if (printed.isEmpty()) this else filterNot { printed.covers(start(it), end(it)) }
+fun <T> List<T>.withoutPrintedReadings(printed: List<PrintedReading>): List<T> =
+    if (printed.isEmpty()) this else emptyList()
+
+/** A recognised line as the UI shows it, with the readings the page prints moved onto its text. */
+data class NormalizedLine(val text: String, val printed: List<PrintedReading>)
+
+/**
+ * The line as it goes to the picker: normalised, trimmed, and with the printed stretches moved onto
+ * the characters that were kept.
+ *
+ * The marks are character offsets into the line as the engine reported it, and the text the UI shows
+ * is not the same string: `JapaneseText.normalize` drops the spaces a recogniser puts between two
+ * Japanese characters, and the engines trim the line. Either one changes the length, and throwing
+ * the marks away whenever that happened — what both engines did before R68 — left the picker with
+ * nothing to skip, so it drew its dictionary ruby on top of the print on exactly the lines a
+ * recogniser had spaced out.
+ *
+ * A stretch whose characters were all dropped (a reading placed over a separator) is left out: it
+ * no longer covers anything the user can see.
+ */
+fun normalizedLine(raw: String, printed: List<PrintedReading>): NormalizedLine {
+    val trace = JapaneseText.normalizeTrace(raw)
+    val first = trace.text.indexOfFirst { !it.isWhitespace() }
+    if (first < 0) return NormalizedLine("", emptyList())
+    var last = trace.text.length
+    while (last > first && trace.text[last - 1].isWhitespace()) last--
+    val text = trace.text.substring(first, last)
+    if (printed.isEmpty()) return NormalizedLine(text, emptyList())
+
+    val moved = printed.mapNotNull { reading ->
+        val end = reading.start + reading.count
+        var from = -1
+        var to = -1
+        for (index in first until last) {
+            val character = trace.origin[index]
+            if (character < reading.start || character >= end) continue
+            if (from < 0) from = index
+            to = index
+        }
+        if (from < 0) null else PrintedReading(from - first, to - from + 1)
+    }
+    return NormalizedLine(text, moved.distinct())
+}
 
 /**
  * For each line, the characters the page itself prints a reading over, found by geometry alone.

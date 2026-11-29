@@ -41,12 +41,184 @@ object PickerRuby {
     private const val AIR = 1f
 
     /**
+     * How much thicker than the page's glyphs a box may be and still be a printed reading.
+     *
+     * A reading is a thin line of kana set beside its kanji: a glyph thick, no more. A line the
+     * recogniser reports without its own geometry arrives with its **paragraph's** box instead (see
+     * `LensResultBuilder`), and that box can span a whole balloon — blocking it would take every
+     * reading inside the balloon out of the ruby (R68).
+     *
+     * Measured on the reported page: its printed readings are 9–10 px thick against a 17 px glyph
+     * (0.6), and the paragraph box that fell back for one of them is 74 px (4.4×). The limit sits
+     * between the two, with room for a page set in a larger ruby than the body text.
+     */
+    private const val MAX_READING_THICKNESS = 1.6f
+
+    /**
+     * The boxes of the printed readings the recogniser saw as lines of their own, for the ruby to
+     * stay off.
+     *
+     * The picker cannot tell a printed reading from another column of text, and it does not need to:
+     * every kana line it can see is text on the page, and the dictionary's ruby must step aside
+     * there. What it must not block is a box that is not a line — [pieces] give the page's own glyph
+     * size (their median thickness), and a kana box much thicker than that is a paragraph box. With
+     * no pieces there is nothing to compare against, and every kana line is kept.
+     */
+    fun readingBoxes(kana: List<Rectangle>, pieces: List<Rectangle>): List<Rectangle> {
+        if (kana.isEmpty() || pieces.isEmpty()) return kana
+        val glyph = pieces.map { minOf(it.width, it.height) }.sorted()[pieces.size / 2]
+        val limit = glyph * MAX_READING_THICKNESS
+        return kana.filter { minOf(it.width, it.height) <= limit }
+    }
+
+    /**
      * Outline thickness for a reading, in canvas pixels.
      *
      * Fixed at 2.6 px the outline swallowed a shrunk 7–9 px kana, closing counters and turning the
      * reading into a dark blob. Scaled to the font it stays a contrast edge at every size.
      */
     fun outlineWidth(size: Float): Float = (size * 0.10f).coerceIn(1.0f, 2.5f)
+
+    /**
+     * The places for every reading of one line, laid out as one strip with **one size**.
+     *
+     * Placing each reading on its own let two readings of the same column collide: a compound read
+     * by four kana beside two kanji is taller than the space those kanji take, so it ran into the
+     * next compound's reading and the page's own kanji cut it (脳内 のうない over 威力図 せいりょくず).
+     * The kana of the whole line are packed one after the other from the character each reading
+     * belongs to, so a short reading gives back the space a long neighbour needs.
+     *
+     * The size is the glyph's own, shrunk when the kana would not fit the line, but never below
+     * [MIN_SIZE_PX]: a line whose kana do not fit even then still draws, with the strip running past
+     * the end of the line — the bottom of a column, the right of a row — because losing the reading
+     * is worse. Empty only when there is nothing to place or the glyphs themselves are too small to
+     * read. A single reading keeps [spot]'s rule, with no neighbour to share the line with.
+     */
+    fun spots(
+        spans: List<Rectangle>,
+        vertical: Boolean,
+        characters: List<Int>,
+        blocked: List<Rectangle> = emptyList(),
+        pageWidth: Float = Float.POSITIVE_INFINITY,
+        pageHeight: Float = Float.POSITIVE_INFINITY,
+    ): List<RubySpot> {
+        if (spans.isEmpty()) return emptyList()
+        if (spans.size == 1) {
+            return listOfNotNull(
+                spot(spans.first(), vertical, characters.firstOrNull() ?: 0, blocked, pageWidth, pageHeight),
+            )
+        }
+        if (spans.size != characters.size) return emptyList()
+        if (characters.any { it <= 0 }) return emptyList()
+
+        val full = if (vertical) spans.minOf { it.width } * SIZE_RATIO else spans.minOf { it.height } * SIZE_RATIO
+        if (full < MIN_SIZE_PX) return emptyList()
+
+        val lineStart = if (vertical) spans.minOf { it.y }.toFloat() else spans.minOf { it.x }.toFloat()
+        val lineEnd = if (vertical) {
+            spans.maxOf { it.y + it.height }.toFloat()
+        } else {
+            spans.maxOf { it.x + it.width }.toFloat()
+        }
+        val anchors = spans.map { if (vertical) it.y.toFloat() else it.x.toFloat() }
+        val suffix = IntArray(spans.size + 1)
+        for (index in spans.indices.reversed()) suffix[index] = suffix[index + 1] + characters[index]
+        // The room the kana from this reading on have left, per kana: the tightest one wins.
+        val room = spans.indices.minOf { (lineEnd - anchors[it]) / suffix[it] }
+        // A line whose kana do not fit even at the smallest legible size still draws: the strip may
+        // run past the end of the line — the bottom of a column, the right of a row — which is
+        // better than the whole line losing its reading.
+        val size = minOf(full, room).coerceAtLeast(MIN_SIZE_PX)
+
+        /** Where each reading starts along the line at [at], packed in order and never overlapping. */
+        fun positions(at: Float): FloatArray {
+            val out = FloatArray(spans.size)
+            var cursor = lineStart
+            for (index in spans.indices) {
+                val span = spans[index]
+                val desired = if (vertical) {
+                    anchors[index]
+                } else {
+                    span.x + span.width / 2f - at * characters[index] / 2f
+                }
+                val start = maxOf(desired, cursor)
+                out[index] = start
+                cursor = start + at * characters[index]
+            }
+            return out
+        }
+
+        fun band(at: Float): Pair<Float, Float> {
+            val starts = positions(at)
+            return starts.first() to starts.last() + at * characters.last()
+        }
+
+        if (vertical) {
+            fun attempt(at: Float, x: Float): List<RubySpot>? {
+                val starts = positions(at)
+                val clampedX = x.coerceIn(0f, (pageWidth - at).coerceAtLeast(0f))
+                val out = starts.indices.map {
+                    RubySpot(x = clampedX, y = starts[it], size = at, stacked = true)
+                }
+                return out.takeIf { spots ->
+                    spots.indices.all { spots[it].isFree(characters[it], blocked) }
+                }
+            }
+
+            val right = spans.maxOf { it.x + it.width }.toFloat()
+            val (bandTop, bandBottom) = band(size)
+            attempt(size, right + spans.first().width * 0.15f)?.let { return it }
+            shrunkToFit(size, freeWidth(blocked, right, toRight = true, bandTop, bandBottom))
+                ?.let { fitted -> attempt(fitted, right + AIR)?.let { return it } }
+            flushToFit(size, freeWidth(blocked, right, toRight = true, bandTop, bandBottom))
+                ?.let { fitted -> attempt(fitted, right)?.let { return it } }
+
+            val left = spans.minOf { it.x }.toFloat()
+            attempt(size, left - spans.first().width * 0.15f - size)?.let { return it }
+            shrunkToFit(size, freeWidth(blocked, left, toRight = false, bandTop, bandBottom))
+                ?.let { fitted -> attempt(fitted, left - AIR - fitted)?.let { return it } }
+            flushToFit(size, freeWidth(blocked, left, toRight = false, bandTop, bandBottom))
+                ?.let { fitted -> attempt(fitted, left - fitted)?.let { return it } }
+            return emptyList()
+        }
+
+        fun attempt(at: Float, y: Float): List<RubySpot>? {
+            val starts = positions(at)
+            val clampedY = y.coerceIn(0f, (pageHeight - at).coerceAtLeast(0f))
+            val out = starts.indices.map {
+                val width = at * characters[it]
+                RubySpot(
+                    x = (starts[it] + width / 2f).coerceIn(
+                        width / 2f,
+                        (pageWidth - width / 2f).coerceAtLeast(width / 2f),
+                    ),
+                    y = clampedY,
+                    size = at,
+                    stacked = false,
+                )
+            }
+            return out.takeIf { spots ->
+                spots.indices.all { spots[it].isFree(characters[it], blocked) }
+            }
+        }
+
+        val (bandLeft, bandRight) = band(size)
+        attempt(size, spans.first().y - size - GAP)?.let { return it }
+        shrunkToFit(size, freeHeight(blocked, spans.minOf { it.y }.toFloat(), toBottom = false, bandLeft, bandRight))
+            ?.let { fitted -> attempt(fitted, spans.first().y - fitted - GAP)?.let { return it } }
+        flushToFit(size, freeHeight(blocked, spans.minOf { it.y }.toFloat(), toBottom = false, bandLeft, bandRight))
+            ?.let { fitted -> attempt(fitted, spans.first().y.toFloat() - fitted)?.let { return it } }
+        attempt(size, spans.first().y + spans.first().height + GAP)?.let { return it }
+        shrunkToFit(
+            size,
+            freeHeight(blocked, spans.maxOf { it.y + it.height }.toFloat(), toBottom = true, bandLeft, bandRight),
+        )?.let { fitted -> attempt(fitted, spans.first().y + spans.first().height + GAP)?.let { return it } }
+        flushToFit(
+            size,
+            freeHeight(blocked, spans.maxOf { it.y + it.height }.toFloat(), toBottom = true, bandLeft, bandRight),
+        )?.let { fitted -> attempt(fitted, (spans.first().y + spans.first().height).toFloat())?.let { return it } }
+        return emptyList()
+    }
 
     /**
      * Where to draw [characters] kana for a run, or null when there is no room for even a small
@@ -89,10 +261,14 @@ object PickerRuby {
             placed(size, right + span.width * 0.15f)?.let { return it }
             shrunkToFit(size, freeWidth(blocked, right.toFloat(), toRight = true, bandTop, bandBottom))
                 ?.let { fitted -> placed(fitted, right + AIR)?.let { return it } }
+            flushToFit(size, freeWidth(blocked, right.toFloat(), toRight = true, bandTop, bandBottom))
+                ?.let { fitted -> placed(fitted, right.toFloat())?.let { return it } }
 
             placed(size, span.x - span.width * 0.15f - size)?.let { return it }
             shrunkToFit(size, freeWidth(blocked, span.x.toFloat(), toRight = false, bandTop, bandBottom))
                 ?.let { fitted -> placed(fitted, span.x - AIR - fitted)?.let { return it } }
+            flushToFit(size, freeWidth(blocked, span.x.toFloat(), toRight = false, bandTop, bandBottom))
+                ?.let { fitted -> placed(fitted, span.x - fitted)?.let { return it } }
             return null
         }
 
@@ -112,9 +288,12 @@ object PickerRuby {
         placed(size, span.y - size - GAP)?.let { return it }
         shrunkToFit(size, freeHeight(blocked, span.y.toFloat(), toBottom = false, bandLeft, bandRight))
             ?.let { fitted -> placed(fitted, span.y - fitted - GAP)?.let { return it } }
+        flushToFit(size, freeHeight(blocked, span.y.toFloat(), toBottom = false, bandLeft, bandRight))
+            ?.let { fitted -> placed(fitted, span.y.toFloat() - fitted)?.let { return it } }
         placed(size, span.y + span.height + GAP)?.let { return it }
         shrunkToFit(size, freeHeight(blocked, (span.y + span.height).toFloat(), toBottom = true, bandLeft, bandRight))
             ?.let { fitted -> placed(fitted, span.y + span.height + GAP)?.let { return it } }
+        flushToFit(size, freeHeight(blocked, (span.y + span.height).toFloat(), toBottom = true, bandLeft, bandRight)        )?.let { fitted -> placed(fitted, (span.y + span.height).toFloat())?.let { return it } }
         return null
     }
 
@@ -127,6 +306,18 @@ object PickerRuby {
      */
     private fun shrunkToFit(size: Float, free: Float): Float? =
         if (!free.isFinite()) size else minOf(size, free - 2f * AIR).takeIf { it >= MIN_SIZE_PX }
+
+    /**
+     * The reading squeezed into [free] room with no air at all, when the air is all that keeps it
+     * out, or null when that is not the case (or no longer legible).
+     *
+     * A middle column of a balloon has the page's own layout to fit into: the gap between two
+     * columns is as wide as the furigana a Japanese editor sets there — narrower than the reading
+     * plus its air, wide enough for the reading itself. Refusing that gap left every column that is
+     * not at the edge of a balloon without ruby (R68).
+     */
+    private fun flushToFit(size: Float, free: Float): Float? =
+        if (!free.isFinite()) null else minOf(size, free).takeIf { it < size && it >= MIN_SIZE_PX }
 
     /** Room from [edge] to the nearest box on that side, across [bandTop, bandBottom). */
     private fun freeWidth(

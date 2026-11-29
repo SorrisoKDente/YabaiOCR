@@ -37,6 +37,7 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import dev.yabai.ocr.core.dict.LookupEngine
+import dev.yabai.ocr.core.jp.JapaneseText
 import dev.yabai.ocr.core.lens.LensResult
 import dev.yabai.ocr.core.lens.LensSegment
 import dev.yabai.ocr.core.lens.PixelBox
@@ -229,11 +230,19 @@ fun SegmentPickerWindow(
                 blockRects = blocks.map { block ->
                     block.box?.let { PickerBoxes.toCanvas(it, imageSize, canvas) }
                 }
-                // Every piece of the page, so a reading can step aside instead of covering a
-                // neighbouring column of text (R57).
-                val rubyBlocked = blocks.flatMap { block ->
+                // Every piece of the page, and every printed reading the recogniser saw as a line
+                // of its own. A reading is text on the page even when it is not a piece — including
+                // the ones the geometry did not manage to tie to a kanji — so the dictionary's ruby
+                // has to step aside there instead of landing on the print (R57, R68).
+                val pieces = blocks.flatMap { block ->
                     block.lines.mapNotNull { line -> PickerBoxes.toCanvas(line.box, imageSize, canvas) }
                 }
+                val printedReadings = ready?.result?.segments.orEmpty()
+                    .filter { JapaneseText.isKanaOnly(it.text) }
+                    .mapNotNull { segment ->
+                        segment.box?.let { PickerBoxes.toCanvas(it, imageSize, canvas) }
+                    }
+                val rubyBlocked = pieces + PickerRuby.readingBoxes(printedReadings, pieces)
 
                 val taken = mutableListOf<Rectangle>()
 
@@ -397,9 +406,17 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawRuby(
 ) {
     for (line in block.lines) {
         val vertical = HoverTextSelector.isVertical(line.box)
-        for (reading in line.readings) {
-            val span = PickerBoxes.toCanvas(reading.box, imageSize, canvas)
-            val spot = PickerRuby.spot(span, vertical, reading.text.length, blocked, canvas.width.toFloat(), canvas.height.toFloat()) ?: continue
+        val spans = line.readings.map { PickerBoxes.toCanvas(it.box, imageSize, canvas) }
+        val spots = PickerRuby.spots(
+            spans = spans,
+            vertical = vertical,
+            characters = line.readings.map { it.text.length },
+            blocked = blocked,
+            pageWidth = canvas.width.toFloat(),
+            pageHeight = canvas.height.toFloat(),
+        )
+        for ((index, reading) in line.readings.withIndex()) {
+            val spot = spots.getOrNull(index) ?: continue
             val outline = PickerRuby.outlineWidth(spot.size)
             val style = TextStyle(
                 color = if (reading.certain) Color.Black else Color(0xFFFFD479),
@@ -483,7 +500,7 @@ private fun scanScreen(
                         // The page's own furigana is already there; a second reading would cover
                         // the print and say the same thing twice (R57).
                         val readings = engine.readings(piece.text, matches, only)
-                            .withoutPrintedReadings(piece.printed, { it.start }, { it.end })
+                            .withoutPrintedReadings(piece.printed)
                         readings.mapNotNull { reading ->
                             if (reading.start >= reading.end) return@mapNotNull null
                             PickerReading(

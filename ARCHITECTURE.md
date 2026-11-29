@@ -101,7 +101,7 @@ antes de citá-los.
 | arquivo | papel |
 | --- | --- |
 | `LensClient.kt` | cliente OkHttp do endpoint do Lens: envia PNG, recebe protobuf, mantém cookie jar |
-| `LensModels.kt` | `EncodedImage`, `PixelBox`, `LensSegment`, `LensBlock`, `LensResult`, `LensException` — o formato que **todo** o app consome; `printedReadingsOf` acha a furigana impressa por geometria nas linhas de **qualquer** motor (Lens, PP-OCR, ML Kit — R64) |
+| `LensModels.kt` | `EncodedImage`, `PixelBox`, `LensSegment`, `LensBlock`, `LensResult`, `LensException` — o formato que **todo** o app consome; `printedReadingsOf` acha a furigana impressa por geometria nas linhas de **qualquer** motor (Lens, PP-OCR, ML Kit — R64); `normalizedLine` leva essas marcas para o texto normalizado e aparado que o app mostra e `withoutPrintedReadings` deixa uma peça que a página anota sem nenhuma leitura do dicionário (R68) |
 | `LensProto.kt` | leitor de protobuf à mão (varint, campos, tamanhos) |
 | `LensResultBuilder.kt` | monta `LensResult` a partir da resposta bruta, na ordem de leitura |
 | `FuriganaMode.kt` | `REMOVE` / `PARENTHESES`: o que fazer com a leitura impressa ao lado do kanji |
@@ -225,8 +225,8 @@ rodam com as flags acima.
 | `ScreenshotMethod.kt` | override de método (X11/Wayland/portal) por variável de ambiente |
 | `KWinScreenshotCapture.kt` | caminho principal no KDE Wayland: `org.kde.KWin.ScreenShot2`, FD + QImage cru, fallback para o portal |
 | `PortalScreenshotCapture.kt` | portal `Screenshot` do KDE (Wayland) via D-Bus; compatibilidade quando o ScreenShot2 não existe |
-| `SegmentPickerWindow.kt` | seletor de tela inteira: desenha as caixas e devolve o trecho escolhido |
-| `PickerBoxes.kt` / `PickerReadings.kt` / `PickerWindowPlacement.kt` | geometria das caixas, leituras no picker e posicionamento da janela; o rubi não é desenhado sobre a furigana impressa nem sobre outra peça de texto e encolhe para caber na folga antes de desistir (R57, R58, R64) |
+| `SegmentPickerWindow.kt` | seletor de tela inteira: desenha as caixas e devolve o trecho escolhido; entrega **ao rubi** as peças **e** as leituras impressas que o motor viu como linha própria, para não desenhar em cima delas, já sem as caixas de parágrafo (R57, R68) |
+| `PickerBoxes.kt` / `PickerReadings.kt` / `PickerWindowPlacement.kt` | geometria das caixas, leituras no picker e posicionamento da janela; o rubi não é desenhado sobre a furigana impressa nem sobre outra peça de texto e encolhe para caber na folga antes de desistir; as leituras de uma linha dividem um tamanho e uma tira, sem se sobrepor, e uma caixa de kana muito mais grossa que os glifos da página não é leitura e não tira o balão do rubi (R57, R58, R64, R67, R68) |
 | `RegionSelectionWindow.kt` | recorte à mão com alças (`CropHandle`) |
 
 ### Hover
@@ -321,7 +321,7 @@ valem destaque:
 | --- | --- |
 | `OcrDispatcher.kt` | escolhe o motor: Lens, ML Kit, PP-OCRv6; `AUTO` percorre a prioridade com fallback |
 | `OcrEngine.kt` | contrato (`OcrEngine`) e resultado (`OcrOutcome`, `OcrBlock`, `OcrPiece`) |
-| `LensOcrEngine.kt` | Lens sobre `Bitmap` (redimensiona, codifica, chama o core) |
+| `LensOcrEngine.kt` | Lens sobre `Bitmap` (redimensiona, codifica, chama o core); a linha normalizada conserva as marcas da furigana impressa nos caracteres certos (`normalizedLine`, R68) |
 | `MlKitOcrEngine.kt` | ML Kit japonês offline, agrupando linhas com `BlockColumns` e marcando a furigana impressa (`mlKitPieces`, R64) |
 | `ImagePreparer.kt` | redimensiona/amplia recortes antes do OCR |
 
@@ -343,7 +343,7 @@ valem destaque:
 | `overlay/ResultOverlay.kt` | painel de resultado (texto, tradução, ações, dicionário; a espera pelo reconhecimento é a barra fina compartilhada — R48m, R57) |
 | `overlay/LoadingBar.kt` | a barra fina da espera (spinner, rótulo com peso e «Cancelar» vermelho ao lado), usada pelo painel e pela câmera (R57) |
 | `overlay/TextPickerOverlay.kt` | seletor de trechos sobre a captura, com a página virada para o quadro do celular (R48g), a barra de ações e a dica acompanhando o giro (R48g, R48h) e «Cancelar» vermelho (R60) |
-| `overlay/PickerDecision.kt` / `PickerTargets.kt` / `PickerZoom.kt` / `PickerReadingLayout.kt` / `PickerReading.kt` / `PageTurn.kt` | regra de "sempre mostrar o seletor", alvos de toque, zoom, leituras (sem cobrir a furigana impressa nem o texto vizinho, encolhendo para caber na folga — R57, R58; tamanho do rubi pela largura da coluna, sem variar com o número de kana — R60) e o giro da página para o quadro do celular (R48g) |
+| `overlay/PickerDecision.kt` / `PickerTargets.kt` / `PickerZoom.kt` / `PickerReadingLayout.kt` / `PickerReading.kt` / `PageTurn.kt` | regra de "sempre mostrar o seletor", alvos de toque, zoom, leituras (sem cobrir a furigana impressa nem o texto vizinho, encolhendo para caber na folga — R57, R58, R67; a canaleta entre duas colunas recebe o rubi sem ar quando é o ar que o fazia sumir — R68; tamanho do rubi pela largura da coluna, sem variar com o número de kana — R60) e o giro da página para o quadro do celular (R48g) |
 | `overlay/RegionOverlay.kt` | recorte à mão |
 | `overlay/AppPickerOverlay.kt` | escolha do app de IA |
 | `overlay/KanjiOverlay.kt` / `KanjiCardText.kt` | card de kanji (traços, leituras, compostos) |
