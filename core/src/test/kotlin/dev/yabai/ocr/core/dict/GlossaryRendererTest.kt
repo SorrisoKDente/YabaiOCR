@@ -28,44 +28,8 @@ class GlossaryRendererTest {
     private fun definition(text: String): String =
         GlossaryRenderer.renderDefinition(render(text).blocks)
 
-    /** Jitendex, trimmed to two senses: one with a note and an example, one with two glosses. */
-    private val jitendex = """
-        [
-          {"type":"structured-content","content":[
-            {"tag":"ul","lang":"ja","data":{"content":"sense-groups"},"content":
-              {"tag":"li","data":{"content":"sense-group"},"content":[
-                {"tag":"span","data":{"class":"tag","code":"v1","content":"part-of-speech-info"},"content":"1-dan"},
-                {"tag":"span","data":{"class":"tag","code":"vi","content":"part-of-speech-info"},"content":"intransitive"},
-                {"tag":"ol","content":[
-                  {"tag":"li","data":{"content":"sense"},"content":[
-                    {"tag":"ul","data":{"content":"glossary"},"content":{"tag":"li","content":"to be called out"}},
-                    {"tag":"div","data":{"content":"extra-info"},"content":[
-                      {"tag":"div","data":{"class":"extra-box","content":"sense-note"},"content":[
-                        {"tag":"div","data":{"class":"extra-label","content":"sense-note-label"},"content":"Note"},
-                        {"tag":"div","data":{"class":"extra-content","content":"sense-note-content"},"content":"passive form of 呼ぶ"}
-                      ]},
-                      {"tag":"div","content":{"tag":"div","data":{"class":"extra-box","content":"example-sentence"},"content":[
-                        {"tag":"div","data":{"content":"example-sentence-a"},"content":
-                          {"tag":"span","lang":"ja","content":["私の名前が暗闇の中で二度",{"tag":"span","data":{"content":"example-keyword"},"content":"呼ばれる"},"のが聞こえた。"]}},
-                        {"tag":"div","data":{"content":"example-sentence-b"},"content":[
-                          {"tag":"span","lang":"en","content":"I heard my name called twice in the dark."},
-                          {"tag":"span","data":{"content":"attribution-footnote"},"content":"[1]"}
-                        ]}
-                      ]}}
-                    ]}
-                  ]},
-                  {"tag":"li","data":{"content":"sense"},"content":[
-                    {"tag":"ul","data":{"content":"glossary"},"content":[
-                      {"tag":"li","content":"to be called (a name)"},
-                      {"tag":"li","content":"to be referred to as"}
-                    ]}
-                  ]}
-                ]}
-              ]}
-            }
-          ]}
-        ]
-    """.trimIndent()
+    /** Jitendex's own entry for 呼ばれる: see [JitendexSample]. */
+    private val jitendex: String = JitendexSample.GLOSSARY
 
     @Test
     fun `jitendex senses are numbered once and nothing runs together`() {

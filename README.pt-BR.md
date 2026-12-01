@@ -158,7 +158,9 @@ pode ser desligada no mesmo cartão.
 progresso com a porcentagem** enquanto ele chega: no AppImage o arquivo em execução vira `<nome>.old`,
 o novo toma o lugar e «Reiniciar agora» abre a versão nova. No Windows e no macOS o fim do download
 abre o instalador separado e o app avisa «Download concluído — continue no instalador para concluir a
-atualização». No Android o APK é baixado pelo `DownloadManager` para a pasta de downloads do app com
+atualização». Na próxima vez que um AppImage atualizado abre, ele também limpa a pasta: o `<nome>.old`
+que a troca deixou para trás e qualquer versão anterior que tenha ficado ali com o próprio nome são
+apagados; uma versão mais nova baixada antes é mantida. No Android o APK é baixado pelo `DownloadManager` para a pasta de downloads do app com
 barra de progresso, e ao terminar o app avisa para **instalar pelo dispositivo** e mostra o nome do
 arquivo baixado; ele não instala nem pede a permissão «instalar apps desconhecidos». Fora do AppImage —
 `gradle run`, distribuição descompactada — o desktop não substitui a instalação sozinho e abre a
@@ -218,6 +220,12 @@ sincronização no meio. O desktop entrega ao Anki que você tem aberto; o celul
    um AnkiDroid ausente, uma permissão negada ou uma API desligada. A permissão `READ_WRITE_DATABASE`
    é pedida uma vez na tela principal; a recusa fica lembrada, e o cartão cai no fallback em vez de o
    app insistir sozinho.
+
+O cartão de palavra leva a palavra como o texto a imprime, a leitura, todos os sentidos do verbete —
+exemplos e as traduções deles incluídos — e a frase reconhecida com a tradução dela embaixo. O cartão
+de frase guarda a frase inteira na frente; o verso lista cada palavra encontrada acima do próprio
+significado, na ordem da frase, como o painel mostra. O desktop não mostra tradução da frase, então
+os cartões dele levam só a frase.
 
 Depois, **＋ Anki** na frase ou ao lado de uma palavra no resultado — no desktop também na busca
 rápida e no cartão do hover. O painel diz em que baralho o cartão entrou e oferece **Desfazer**. Um cartão que não pôde ser enviado espera na fila que o mesmo

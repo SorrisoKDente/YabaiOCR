@@ -108,6 +108,12 @@ class FloatingOcrService : Service(), OverlayController.Callbacks {
     private var analysisJob: Job? = null
     private var lastAnalysedText: String? = null
 
+    /**
+     * The translation on screen for [lastAnalysedText], so a card carries the line the panel shows
+     * under the sentence; empty while translating, when the translation is off, and after a failure.
+     */
+    private var lastTranslation: String = ""
+
     /** The reading in flight: what «Cancelar» stops, and who owns the guard (R48m). */
     private var readJob: Job? = null
 
@@ -645,13 +651,20 @@ class FloatingOcrService : Service(), OverlayController.Callbacks {
     }
 
     override fun onAnkiWordRequested(match: TokenMatch, sentence: String) {
-        anki.send(AnkiNote.word(match, sentence), ankiLabel(match))
+        anki.send(AnkiNote.word(match, sentence, translation = translationOf(sentence)), ankiLabel(match))
     }
 
     override fun onAnkiSentenceRequested(text: String, matches: List<TokenMatch>) {
         val first = matches.minByOrNull { it.start } ?: return
-        anki.send(AnkiNote.sentence(text, matches), ankiLabel(first))
+        anki.send(AnkiNote.sentence(text, matches, translation = translationOf(text)), ankiLabel(first))
     }
+
+    /**
+     * The translation of [sentence], and only of it: the panel sends an empty sentence when the word
+     * comes from the dictionary search, and the last capture's translation is not that card's.
+     */
+    private fun translationOf(sentence: String): String =
+        if (sentence == lastAnalysedText) lastTranslation else ""
 
     private fun ankiLabel(match: TokenMatch): String =
         match.surface.ifBlank { match.entry.term }
@@ -1337,6 +1350,9 @@ class FloatingOcrService : Service(), OverlayController.Callbacks {
             return
         }
         lastAnalysedText = text
+        // A translation belongs to the sentence it was made from: the next capture starts without one,
+        // so a card never carries the translation of the text before it.
+        lastTranslation = ""
 
         // The lookup is not optional (R46a): what the text says about the words is always part of
         // the result, and a value stored by the old switch no longer hides it.
@@ -1356,7 +1372,10 @@ class FloatingOcrService : Service(), OverlayController.Callbacks {
             if (wantTranslation) {
                 launch {
                     val state = runTranslation(text, target)
-                    if (isActive && lastAnalysedText == text) overlays.showResultTranslation(state)
+                    if (isActive && lastAnalysedText == text) {
+                        if (state is ResultOverlay.TranslationState.Done) lastTranslation = state.text
+                        overlays.showResultTranslation(state)
+                    }
                 }
             }
         }

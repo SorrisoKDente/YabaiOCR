@@ -366,22 +366,13 @@ fun QuickDictWindow(activation: Int = 0, onClose: () -> Unit) {
                                             // One word, one card: this window knows no sentence.
                                             if (settings.showAnkiButton) {
                                                 Spacer(modifier = Modifier.height(4.dp))
-                                                TextButton(
-                                                    onClick = {
-                                                        scope.launch {
-                                                            val notice = withContext(Dispatchers.IO) {
-                                                                sendToAnki(settings, wordNote(match))
-                                                            }
-                                                            ankiNotice = notice.text
+                                                AnkiActionButton(DesktopStrings.ankiAddWordShort) {
+                                                    scope.launch {
+                                                        val notice = withContext(Dispatchers.IO) {
+                                                            sendToAnki(settings, wordNote(match))
                                                         }
-                                                    },
-                                                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
-                                                ) {
-                                                    Text(
-                                                        DesktopStrings.ankiAddWordShort,
-                                                        fontSize = 11.sp,
-                                                        color = palette.warning
-                                                    )
+                                                        ankiNotice = notice.text
+                                                    }
                                                 }
                                             }
                                         }

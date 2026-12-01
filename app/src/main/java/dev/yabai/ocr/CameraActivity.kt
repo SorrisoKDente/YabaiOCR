@@ -6,13 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.Display
 import android.view.Gravity
 import android.view.OrientationEventListener
@@ -20,6 +20,7 @@ import android.view.Surface
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -267,10 +268,21 @@ class CameraActivity : AppCompatActivity() {
         setOnClickListener { shoot() }
     }
 
-    private fun buildClose(): View = ImageView(this).apply {
-        setImageResource(R.drawable.ic_menu_stop)
-        imageTintList = ColorStateList.valueOf(Color.WHITE)
-        scaleType = ImageView.ScaleType.CENTER_INSIDE
+    /**
+     * The way out of the camera: a cross in the middle of its circle.
+     *
+     * Drawn as a label, not as an [ImageView] of `ic_menu_stop`: the vector carries its own
+     * transparent margin around the cross (the ink spans 6..18 of a 24 dp viewport), so the icon
+     * read as a small, slightly shy cross inside the circle instead of a centred one. The view
+     * centres the glyph itself, and the padding is equal on all four sides so the circle is the
+     * only thing around it.
+     */
+    private fun buildClose(): View = TextView(this).apply {
+        text = "✕"
+        setTextColor(Color.WHITE)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+        gravity = Gravity.CENTER
+        includeFontPadding = false
         setPadding(dp(10), dp(10), dp(10), dp(10))
         background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL

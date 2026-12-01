@@ -14,6 +14,11 @@ comentários de código em inglês, como no repositório.
   defensivo, `try/catch` mudo ou uma constante ajustada até a tela parecer certa.
 - Mudança pequena e localizada. Não reformate, renomeie ou "limpe" arquivos que não fazem parte da
   tarefa.
+- **Um só design nas duas interfaces.** Ação que existe no desktop e no Android tem o mesmo
+  desenho: mesma cor de destaque (`#3D6BF3`), preenchimento sólido, cantos de 12 dp, rótulo branco
+  e mesmo peso de texto. Antes de criar ou mudar um botão, copie o desenho do equivalente na outra
+  interface, e guarde cor/raio/tamanho num lugar só (paleta ou composable compartilhado) em vez de
+  repetir o valor em cada janela.
 - Não invente fatos do projeto. Leia `README.md`, `docs/ROADMAP.md`, o código e os testes antes de propor.
 - Se o pedido for ambíguo ou puder destruir trabalho do usuário, pergunte antes.
 - `git push`, `git reset --hard` e `git clean` só com confirmação explícita. Commit só quando o

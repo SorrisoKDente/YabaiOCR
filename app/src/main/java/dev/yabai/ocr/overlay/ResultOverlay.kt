@@ -1675,18 +1675,39 @@ class ResultOverlay(context: Context) : FrameLayout(context) {
                     labelRes = if (minimised) R.string.result_unfold else R.string.result_fold,
                 ).apply { setOnClickListener { toggleMinimised() } },
             )
-            addView(
-                context.actionButton(
-                    "✕",
-                    textColor = context.getColor(R.color.text_primary),
-                    background = 0x00000000,
-                ) { callbacks?.onDismiss() }
-                    .apply { setPadding(dp(10), dp(4), dp(4), dp(4)) },
-            )
+            addView(closeButton())
         }
         headerRow = row
         return row
     }
+
+    /**
+     * The way out of the result: a cross in the middle of its circle.
+     *
+     * The cross used to be an [actionButton] whose padding was 10 dp on the left and 4 dp on the
+     * other three sides — the glyph sat to the right of the middle — inside a 12 dp-cornered box
+     * that only looked round. Here the box is a square with padding zero, its radius is half its
+     * side (a circle at any density), and the label is centred by gravity with the font padding off,
+     * so the cross lands in the middle whatever font the phone has.
+     */
+    private fun closeButton(): View =
+        textLabel("✕", 15f, context.getColor(R.color.text_primary)).apply {
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setPadding(0, 0, 0, 0)
+            val side = dp(32)
+            layoutParams = LinearLayout.LayoutParams(side, side)
+            setBackground(
+                roundedBackground(0x00000000, side / 2f, context.getColor(R.color.card_stroke)),
+            )
+            contentDescription = context.getString(R.string.result_close)
+            // The same tag `actionButton` puts on its buttons: the panel's actions, this one
+            // included, are found by that tag in the layout tests.
+            tag = ACTION_BUTTON_TAG
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { callbacks?.onDismiss() }
+        }
 
     // --- the captured image ---------------------------------------------------------------------
 

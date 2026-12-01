@@ -27,6 +27,45 @@ class UpdateInstallerTest {
         assertNull(UpdateInstaller.appImagePath(mapOf("APPIMAGE" to "  ")))
     }
 
+    /**
+     * The folder after an update holds the previous build under its own name plus the `.old` the
+     * swap left behind; opening the new one is the proof that neither is needed.
+     */
+    @Test
+    fun `only builds older than the running one are stale`() {
+        val running = "Yabai_OCR-1.3.0-x86_64.AppImage"
+        val names = listOf(
+            "Yabai_OCR-1.2.0-x86_64.AppImage",
+            running + APP_IMAGE_OLD_SUFFIX,
+            running,
+            // Downloaded ahead of time: not ours to delete.
+            "Yabai_OCR-1.4.0-x86_64.AppImage",
+            "notes.txt",
+            "Yabai_OCR-1.2.0-x86_64.AppImage.part",
+        )
+
+        assertEquals(
+            listOf("Yabai_OCR-1.2.0-x86_64.AppImage", running + APP_IMAGE_OLD_SUFFIX),
+            staleAppImageNames(names, running, "1.3.0"),
+        )
+    }
+
+    @Test
+    fun `cleaning deletes the old builds and keeps the running one`() {
+        val running = temp.newFile("Yabai_OCR-1.3.0-x86_64.AppImage").toPath()
+        val old = temp.newFile("Yabai_OCR-1.2.0-x86_64.AppImage").toPath()
+        val backup = temp.newFile("Yabai_OCR-1.3.0-x86_64.AppImage.old").toPath()
+        val newer = temp.newFile("Yabai_OCR-1.4.0-x86_64.AppImage").toPath()
+
+        val removed = cleanOldAppImages(running, "1.3.0")
+
+        assertEquals(setOf(old, backup), removed.toSet())
+        assertFalse(Files.exists(old))
+        assertFalse(Files.exists(backup))
+        assertTrue(Files.exists(running))
+        assertTrue(Files.exists(newer))
+    }
+
     @Test
     fun `a download name loses the query and never comes back empty`() {
         assertEquals(

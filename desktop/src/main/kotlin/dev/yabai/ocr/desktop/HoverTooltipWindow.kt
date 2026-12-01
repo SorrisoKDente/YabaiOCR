@@ -406,22 +406,22 @@ private fun HoverTooltipCardWindow(
                                             // One word, one card: the hover knows no sentence.
                                             if (showAnki) {
                                                 Spacer(modifier = Modifier.width(6.dp))
-                                                Text(
-                                                    text = DesktopStrings.ankiAddWordShort,
-                                                    modifier = Modifier.clickable {
-                                                        scope.launch {
-                                                            val sent = withContext(Dispatchers.IO) {
-                                                                sendToAnki(
-                                                                    DesktopSettings(),
-                                                                    wordNote(match),
-                                                                )
-                                                            }
-                                                            ankiNotice = sent.text
-                                                        }
-                                                    }.padding(horizontal = 4.dp, vertical = 2.dp),
+                                                // The same button the result window and the phone
+                                                // show, one size smaller for the card's row.
+                                                AnkiActionButton(
+                                                    DesktopStrings.ankiAddWordShort,
                                                     fontSize = 10.sp,
-                                                    color = Color(0xFFE5A93C),
-                                                )
+                                                ) {
+                                                    scope.launch {
+                                                        val sent = withContext(Dispatchers.IO) {
+                                                            sendToAnki(
+                                                                DesktopSettings(),
+                                                                wordNote(match),
+                                                            )
+                                                        }
+                                                        ankiNotice = sent.text
+                                                    }
+                                                }
                                             }
                                         }
                                     }

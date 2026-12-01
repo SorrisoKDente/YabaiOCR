@@ -4,6 +4,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.awt.Desktop
 import java.io.IOException
+import dev.yabai.ocr.core.update.compareVersions
+import dev.yabai.ocr.desktop.i18n.DesktopStrings
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
@@ -52,6 +54,71 @@ internal sealed interface UpdatePlan {
  * is not an AppImage — `gradle run`, an unpacked distribution — has no single file to swap, so it is
  * left to the browser on purpose.
  */
+/** Suffix of the file the swap renames the running AppImage to. */
+internal const val APP_IMAGE_OLD_SUFFIX = ".old"
+
+/** The release version inside an AppImage name (`Yabai_OCR-1.3.0-x86_64.AppImage`), or null. */
+internal fun appImageVersion(name: String): String? =
+    Regex("""\d+\.\d+\.\d+""").find(name)?.value
+
+/**
+ * Names in the folder that the running build can throw away.
+ *
+ * Two kinds of leftovers accumulate next to the AppImage: the file the update renamed to
+ * `<name>.old`, and every earlier release, which lands under **its own** name (the download keeps
+ * the asset's name, by design). Opening an updated build is the proof that the new AppImage works,
+ * so at that moment the old ones are dead weight — and a folder with three builds in it is a folder
+ * where the user opens the wrong one.
+ *
+ * A **newer** file is kept: a build downloaded ahead of time is the user's, and deleting it would
+ * undo the download. Anything that is not an AppImage (the queue, the dictionaries, a `.part` still
+ * arriving) is ignored, and so is the running file itself.
+ */
+internal fun staleAppImageNames(
+    names: List<String>,
+    runningName: String,
+    currentVersion: String,
+): List<String> {
+    val oldBackup = runningName + APP_IMAGE_OLD_SUFFIX
+    return names.filter { name ->
+        when {
+            name == runningName -> false
+            name == oldBackup -> true
+            !name.endsWith(".appimage", ignoreCase = true) -> false
+            else -> {
+                val version = appImageVersion(name)
+                version != null && compareVersions(version, currentVersion) < 0
+            }
+        }
+    }
+}
+
+/**
+ * Deletes [staleAppImageNames] from the folder of the running AppImage.
+ *
+ * Never throws: a folder that cannot be read or a file that cannot be deleted (permissions, a build
+ * still mounted somewhere) must not stop the app from starting. Returns what really went away, and
+ * says each one through [log] so the console keeps a record.
+ */
+internal fun cleanOldAppImages(
+    running: Path,
+    currentVersion: String,
+    log: (String) -> Unit = {},
+): List<Path> {
+    val folder = running.parent ?: return emptyList()
+    val names = runCatching {
+        Files.newDirectoryStream(folder).use { entries -> entries.map { it.fileName.toString() } }
+    }.getOrNull() ?: return emptyList()
+
+    return staleAppImageNames(names, running.fileName.toString(), currentVersion).mapNotNull { name ->
+        val path = folder.resolve(name)
+        val removed = runCatching { Files.deleteIfExists(path) }.getOrDefault(false)
+        if (!removed) return@mapNotNull null
+        log(if (DesktopStrings.isEnglish) "Removed the old build $name" else "Versão antiga removida: $name")
+        path
+    }
+}
+
 internal object UpdateInstaller {
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -198,7 +265,7 @@ internal object UpdateInstaller {
      * so a failed update never leaves the user without a working app.
      */
     fun replaceAppImage(running: Path, downloaded: Path, finalPath: Path = running): Path {
-        val backup = running.resolveSibling(running.fileName.toString() + ".old")
+        val backup = running.resolveSibling(running.fileName.toString() + APP_IMAGE_OLD_SUFFIX)
         Files.deleteIfExists(backup)
         Files.move(running, backup, StandardCopyOption.REPLACE_EXISTING)
         try {

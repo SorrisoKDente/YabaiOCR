@@ -3,6 +3,8 @@ package dev.yabai.ocr.overlay
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
 import android.os.Looper
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -43,6 +45,42 @@ import org.robolectric.annotation.Config
 class ResultOverlayLayoutTest {
 
     private val context: Context get() = RuntimeEnvironment.getApplication()
+
+    /**
+     * The ✕ of the header sits in the middle of its circle.
+     *
+     * It used to be an `actionButton` padded 10 dp on the left and 4 dp on the other three sides
+     * inside a 12 dp-cornered box, so the cross drifted right of the circle and the «circle» was a
+     * rounded square. The box is square now, its radius is half of its side, and the label is
+     * centred with no padding and no font padding.
+     */
+    @Test
+    fun `the header cross is centred in a real circle`() {
+        val panel = layout(captured(), 320)
+        val cross = labels(panel).firstOrNull { it.text.toString() == "✕" }
+        assertNotNull("the panel has no close cross: ${labels(panel).map { it.text }}", cross)
+        cross!!
+
+        assertEquals("the cross is not centred in its box", Gravity.CENTER, cross.gravity)
+        assertEquals("the font padding pushes the glyph off the middle", false, cross.includeFontPadding)
+        assertEquals(
+            "the padding is not the same on the four sides",
+            listOf(0, 0, 0, 0),
+            listOf(cross.paddingLeft, cross.paddingTop, cross.paddingRight, cross.paddingBottom),
+        )
+        assertEquals(
+            "the cross is not a square, so its background cannot be a circle",
+            cross.layoutParams.width,
+            cross.layoutParams.height,
+        )
+        val shape = cross.background as? GradientDrawable
+        assertNotNull("the cross has no circle drawn around it", shape)
+        assertEquals(
+            "the round background is not a circle",
+            cross.layoutParams.width / 2f,
+            shape!!.cornerRadius,
+        )
+    }
 
     /**
      * Regression: the panel reserved a constant 260dp for the parts of the card that cannot scroll

@@ -1,11 +1,21 @@
 package dev.yabai.ocr.desktop
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Text
 import androidx.compose.material.darkColors
 import androidx.compose.material.lightColors
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * Colours that are not part of Material's [androidx.compose.material.Colors] but are used by more
@@ -75,6 +85,42 @@ internal fun paletteFor(darkTheme: Boolean): YabaiPalette = if (darkTheme) DarkP
 
 @Composable
 internal fun yabaiPalette(): YabaiPalette = paletteFor(!MaterialTheme.colors.isLight)
+
+/**
+ * The fill of an action that the phone also offers, and the reason the two apps look alike.
+ *
+ * It is the Android accent (`res/values/colors.xml`) to the byte: the «＋ Anki» button is not a
+ * desktop-only control, and a reader who sends a card from the PC and from the phone is looking at
+ * the same button in both. Anything that changes this colour has to change the Android side too.
+ */
+internal val ActionButtonBackground = Color(0xFF3D6BF3)
+
+/**
+ * One «＋ Anki» button, shared by the result window, the quick dictionary and the hover card.
+ *
+ * The shape is the Android one — solid accent fill, 12 dp corners, white label, 11 sp — so the
+ * three windows cannot drift from each other or from the phone. The hover card is smaller than the
+ * rest and asks for a 10 sp label through [fontSize].
+ */
+@Composable
+internal fun AnkiActionButton(
+    label: String,
+    fontSize: TextUnit = 11.sp,
+    onClick: () -> Unit,
+) {
+    Text(
+        text = label,
+        modifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(ActionButtonBackground)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        color = Color.White,
+        fontSize = fontSize,
+        maxLines = 1,
+        softWrap = false,
+    )
+}
 
 /** WCAG 2.1 relative contrast between two opaque colours. Used by the regression test. */
 internal fun contrastRatio(foreground: Color, background: Color): Double {

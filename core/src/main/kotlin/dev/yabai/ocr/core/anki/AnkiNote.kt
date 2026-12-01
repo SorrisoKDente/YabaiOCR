@@ -45,22 +45,25 @@ data class AnkiNote(
         /**
          * A card for one word of a sentence.
          *
-         * [sentence] is the recognized text the match came from; [date] is injected so the test does
-         * not depend on the clock.
+         * [sentence] is the recognized text the match came from; [translation] is the translation the
+         * panel shows under it, blank when the app has none (the desktop has no translation step).
+         * [date] is injected so the test does not depend on the clock.
          */
         fun word(
             match: TokenMatch,
             sentence: String,
             date: String = today(),
+            translation: String = "",
         ): AnkiNote {
             val entry = match.entry
-            val surface = match.surface.ifBlank { entry.term }
             val fields = linkedMapOf(
-                AnkiFields.WORD to (AnkiHtml.ruby(surface, entry.term, entry.reading)
-                    ?: AnkiHtml.escape(surface)),
+                AnkiFields.WORD to head(match),
                 AnkiFields.READING to AnkiHtml.escape(entry.reading),
                 AnkiFields.MEANING to AnkiHtml.definition(entry.definition, entry.tags),
-                AnkiFields.SENTENCE to AnkiHtml.boldAt(sentence, match.start, match.end),
+                AnkiFields.SENTENCE to sentenceField(
+                    AnkiHtml.boldAt(sentence, match.start, match.end),
+                    translation,
+                ),
                 AnkiFields.SOURCE to AnkiHtml.escape(source(match.dictionaryTitle, date)),
             )
             return AnkiNote(fields)
@@ -69,21 +72,23 @@ data class AnkiNote(
         /**
          * A card for the whole recognized sentence, with the first matched word in bold.
          *
-         * It keeps the context the word appeared in, which is the point of a sentence card; the
-         * meanings are the ones already on screen, at most three of them.
+         * It keeps the context the word appeared in, which is the point of a sentence card. The
+         * meaning is the panel's word list written out: each word on a line of its own with **its**
+         * meaning under it, in the sentence's order — a list of bare definitions left the reader
+         * guessing which meaning belonged to which word.
          */
         fun sentence(
             text: String,
             matches: List<TokenMatch>,
             date: String = today(),
+            translation: String = "",
         ): AnkiNote {
             val first = matches.minByOrNull { it.start }
             val meaning = matches
-                .map { it.entry.definition }
-                .filter { it.isNotBlank() }
-                .distinct()
-                .take(3)
-                .joinToString("<br><br>") { AnkiHtml.lines(it) }
+                .sortedBy { it.start }
+                .filter { it.entry.definition.isNotBlank() }
+                .distinctBy { it.surface to it.entry.definition }
+                .joinToString("<br><br>") { meaningPair(it) }
             val dictionaries = matches
                 .map { it.dictionaryTitle }
                 .filter { it.isNotBlank() }
@@ -91,20 +96,47 @@ data class AnkiNote(
                 .joinToString(", ")
 
             val fields = linkedMapOf(
-                AnkiFields.WORD to (
-                    first?.let { AnkiHtml.ruby(it.surface, it.entry.term, it.entry.reading) }
-                        ?: ""
-                    ),
+                AnkiFields.WORD to (first?.let { head(it) } ?: ""),
                 AnkiFields.READING to AnkiHtml.escape(first?.entry?.reading.orEmpty()),
                 AnkiFields.MEANING to meaning,
-                AnkiFields.SENTENCE to AnkiHtml.boldAt(
-                    text,
-                    first?.start ?: -1,
-                    first?.end ?: -1,
+                AnkiFields.SENTENCE to sentenceField(
+                    AnkiHtml.boldAt(
+                        text,
+                        first?.start ?: -1,
+                        first?.end ?: -1,
+                    ),
+                    translation,
                 ),
                 AnkiFields.SOURCE to AnkiHtml.escape(source(dictionaries, date)),
             )
             return AnkiNote(fields)
+        }
+
+        /**
+         * The word as the sentence prints it, with the reading over the kanji when they line up.
+         *
+         * Shared by the two cards so a card's `Palavra` and the word at the head of a meaning pair
+         * cannot disagree about the ruby.
+         */
+        private fun head(match: TokenMatch): String {
+            val surface = match.surface.ifBlank { match.entry.term }
+            return AnkiHtml.ruby(surface, match.entry.term, match.entry.reading)
+                ?: AnkiHtml.escape(surface)
+        }
+
+        /** One word above its meaning, as the panel's word list reads: the head, then the senses. */
+        private fun meaningPair(match: TokenMatch): String =
+            "<b>" + head(match) + "</b><br>" + AnkiHtml.lines(match.entry.definition)
+
+        /**
+         * The sentence with the translation under it.
+         *
+         * A translation without a sentence is dropped: it belongs to a sentence, and a card with no
+         * recognized text (a search, the quick dictionary) has nothing for it to translate.
+         */
+        private fun sentenceField(sentence: String, translation: String): String {
+            val line = AnkiHtml.lines(translation)
+            return if (sentence.isBlank() || line.isBlank()) sentence else sentence + "<br>" + line
         }
 
         private fun source(dictionary: String, date: String): String =

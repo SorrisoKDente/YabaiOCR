@@ -1,6 +1,7 @@
 package dev.yabai.ocr.core.anki
 
 import dev.yabai.ocr.core.dict.DictionaryEntry
+import dev.yabai.ocr.core.dict.JitendexSample
 import dev.yabai.ocr.core.dict.TokenMatch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -106,8 +107,118 @@ class AnkiNoteTest {
             "私は<b>食べました</b>。",
             note.field(AnkiFields.SENTENCE),
         )
-        assertEquals("comer", note.field(AnkiFields.MEANING))
+        assertEquals("<b><ruby>食<rt>た</rt></ruby>べました</b><br>comer", note.field(AnkiFields.MEANING))
         assertEquals("Jitendex · 27/11/2026", note.field(AnkiFields.SOURCE))
+    }
+
+    /**
+     * The sentence card's back is the panel's word list, not a pile of definitions: every meaning
+     * sits under the word it belongs to, in the order the sentence prints them.
+     */
+    @Test
+    fun `the sentence card puts every meaning under its own word`() {
+        val note = AnkiNote.sentence(
+            "私は食べました。職員さんに聞きました。",
+            listOf(
+                match("食べました", start = 2, term = "食べる", definition = "comer"),
+                match("聞きました", start = 11, term = "聞く", reading = "きく", definition = "ouvir"),
+            ),
+            "27/11/2026",
+        )
+
+        assertEquals(
+            "<b><ruby>食<rt>た</rt></ruby>べました</b><br>comer<br><br>" +
+                "<b><ruby>聞<rt>き</rt></ruby>きました</b><br>ouvir",
+            note.field(AnkiFields.MEANING),
+        )
+    }
+
+    /** A word the panel matched twice in one sentence is written once, not once per occurrence. */
+    @Test
+    fun `the same word twice in a sentence is one meaning`() {
+        val note = AnkiNote.sentence(
+            "食べました。また食べました。",
+            listOf(
+                match("食べました", start = 0, term = "食べる"),
+                match("食べました", start = 6, term = "食べる"),
+            ),
+            "27/11/2026",
+        )
+
+        assertEquals("<b><ruby>食<rt>た</rt></ruby>べました</b><br>comer", note.field(AnkiFields.MEANING))
+    }
+
+    /**
+     * The translation the panel shows under the sentence travels with the card, under the Japanese
+     * text: it used to be left behind, and a card with the example and no translation cannot be
+     * studied.
+     */
+    @Test
+    fun `the card carries the sentence translation under the Japanese text`() {
+        val word = AnkiNote.word(
+            match("食べました", start = 2, term = "食べる"),
+            "私は食べました。",
+            "27/11/2026",
+            translation = "Eu comi.",
+        )
+        assertEquals("私は<b>食べました</b>。<br>Eu comi.", word.field(AnkiFields.SENTENCE))
+
+        val sentence = AnkiNote.sentence(
+            "私は食べました。",
+            listOf(match("食べました", start = 2, term = "食べる")),
+            "27/11/2026",
+            translation = "Eu comi.\nObrigado.",
+        )
+        assertEquals("私は<b>食べました</b>。<br>Eu comi.<br>Obrigado.", sentence.field(AnkiFields.SENTENCE))
+    }
+
+    /** A card with no recognized sentence gets no translation: it belongs to a sentence. */
+    @Test
+    fun `a translation without a sentence is not written on the card`() {
+        val note = AnkiNote.word(
+            match("食べる"),
+            "",
+            "27/11/2026",
+            translation = "comer",
+        )
+
+        assertEquals("", note.field(AnkiFields.SENTENCE))
+    }
+
+    /**
+     * The Jitendex example and its translation, as the real entry renders them, reach the card whole.
+     *
+     * The two cards carry the meaning by different paths — the word card escapes the stored
+     * definition line by line, the sentence card writes the pair — and the `→` line used to be the
+     * part a card could lose without anyone noticing.
+     */
+    @Test
+    fun `a jitendex example keeps its translation on both cards`() {
+        val sample = JitendexSample.DEFINITION
+        val spoken = match(
+            "呼ばれる",
+            term = "呼ばれる",
+            reading = "よばれる",
+            definition = sample,
+        )
+        val word = AnkiNote.word(spoken, "私の名前が暗闇の中で二度呼ばれるのが聞こえた。", "27/11/2026")
+        val sentence = AnkiNote.sentence(
+            "私の名前が暗闇の中で二度呼ばれるのが聞こえた。",
+            listOf(spoken),
+            "27/11/2026",
+        )
+
+        for (note in listOf(word, sentence)) {
+            val meaning = note.field(AnkiFields.MEANING)
+            assertTrue(
+                "the example sentence is not on the card: $meaning",
+                meaning.contains("例 私の名前が暗闇の中で二度呼ばれるのが聞こえた。"),
+            )
+            assertTrue(
+                "the translation of the example is not on the card: $meaning",
+                meaning.contains("<br>→ I heard my name called twice in the dark."),
+            )
+        }
     }
 
     @Test

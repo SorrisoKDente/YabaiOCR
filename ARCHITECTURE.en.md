@@ -157,7 +157,7 @@ ONNX is `compileOnly` in the core: consumers (`:desktop`, `:app`) bring the runt
 
 | file | role |
 | --- | --- |
-| `anki/AnkiNote.kt` | the card: the five fields (`Palavra`, `Leitura`, `Significado`, `Frase`, `Fonte`), the word card (ruby over the surface the sentence prints, reading, meaning, sentence and dictionary · date) and the sentence card (whole text, first word in bold) |
+| `anki/AnkiNote.kt` | the card: the five fields (`Palavra`, `Leitura`, `Significado`, `Frase`, `Fonte`), the word card (ruby over the surface the sentence prints, reading, meaning, sentence — with the panel's translation under it when there is one — and dictionary · date) and the sentence card (whole text, first word in bold, and one word → meaning block per matched word) |
 | `anki/AnkiTemplate.kt` | the name and the two templates (front and back) of the `Yabai` note type the gateway creates in AnkiDroid |
 | `anki/AnkiHtml.kt` | escape, ruby (`<ruby>` over each kanji run the reading covers), definition with one sense per line, bold by offsets, and `plain` — the card with no markup and no `<rt>` reading, for the clipboard and sharing |
 | `anki/AnkiQueue.kt` | the local queue (`anki-queue.jsonl`): dedupe by deck + first field (`keyOf`), `enqueue` returning whether the line reached the file, `markFailed` for the reason, `remove` on a send and on «Undo», and the 500-card ceiling that drops the oldest |

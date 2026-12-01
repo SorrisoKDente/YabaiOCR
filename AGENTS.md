@@ -30,6 +30,23 @@ geometria entre os dois.
 | testes | `desktop/src/test/...`, `core/src/test/...`, `app/src/test/...` |
 | não sabe onde fica algo | `ARCHITECTURE.md` (árvore + papel de cada arquivo + fluxos) |
 
+## Regra de ouro: um só design nas duas interfaces
+
+O desktop e o Android são o **mesmo produto**. Uma ação que existe nos dois tem o mesmo desenho
+nos dois: mesma cor de destaque (`#3D6BF3`, o `accent` do `:app`), mesmo preenchimento sólido,
+cantos de 12 dp, rótulo branco e o mesmo peso de texto. O «＋ Anki» é o exemplo: no desktop vive
+em `AnkiActionButton` (`DesktopTheme.kt`) e no celular no `actionButton` dos overlays — um
+`Button`/`TextButton` com cor própria é divergência, não estilo.
+
+- Antes de criar ou mudar um botão, procure o equivalente na outra interface e copie cor, raio,
+padding e tamanho de fonte. Se a outra ainda não tem, crie nos dois com o mesmo desenho.
+- Cor, raio e tamanho não se repetem em cada janela: o valor vive num lugar só (paleta, constante
+ou composable compartilhado) e as janelas leem de lá. Foi assim que o botão do Anki deixou de ser
+marrom no resultado, âmbar no hover e `TextButton` na busca.
+- Ícone, texto e posição também contam: a saída de uma tela fica no mesmo lugar e com o mesmo
+símbolo nas duas plataformas quando a tela é a equivalente.
+- O que muda de propósito (atalhos, bandeja, hover) é do desktop; o resto é padrão comum.
+
 ## Regra de ouro: precisão de OCR
 
 O texto reconhecido é o dado. **Nunca** "corrija", normalize ou substitua um caractere reconhecido

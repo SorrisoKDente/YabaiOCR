@@ -157,7 +157,9 @@ turned off in the same card.
 **progress bar with the percentage** while it arrives: on the AppImage the running file becomes
 `<name>.old`, the new one takes its place and **Restart now** opens it. On Windows and macOS the end
 of the download opens the separate installer and the app says «Download complete — continue in the
-installer to finish the update». On Android the APK goes through `DownloadManager` into the app's
+installer to finish the update». The next time an updated AppImage starts it also clears the folder:
+the `<name>.old` the swap left behind and any earlier release that landed there under its own name
+are deleted; a newer build you downloaded ahead of time is kept. On Android the APK goes through `DownloadManager` into the app's
 downloads folder with a progress bar, and when it ends the app tells you to **install it on the
 device** and shows the downloaded file's name; it neither installs it nor asks for the «install
 unknown apps» permission. Outside an AppImage — `gradle run`, an unpacked distribution — the desktop build
@@ -216,6 +218,12 @@ desktop hands it to the Anki you have open; the phone hands it to AnkiDroid.
    absent AnkiDroid, a denied permission or a switched-off API. The `READ_WRITE_DATABASE` permission
    is asked once on the main screen; a denial is remembered, and the card falls back instead of the
    app asking again on its own.
+
+The word card carries the word as the text prints it, its reading, every sense of the entry — example
+sentences and their translations included — and the recognized sentence with its translation under it.
+The sentence card keeps the whole sentence on the front; its back lists each matched word above its
+own meaning, in the order the sentence reads, the way the panel shows them. The desktop shows no
+sentence translation, so the desktop cards carry the sentence alone.
 
 Then **＋ Anki** on a sentence, or beside a word in the result — on the desktop also in the quick
 dictionary and the hover card. The panel says which deck took the card and offers **Undo**. A card that could not be sent waits in the queue the same settings card

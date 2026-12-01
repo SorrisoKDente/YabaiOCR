@@ -156,6 +156,17 @@ fun main(args: Array<String>) {
         // The entry can point at a newer AppImage after an update; rebuilding the menu index here
         // keeps the launcher from opening the previous build until the next login.
         LinuxSystemIntegration(menuRefresher = { refreshLinuxApplicationMenu() }).ensureTrayIcon()
+        // An update leaves `<name>.old` beside the new file, and every release lands under its own
+        // name, so the folder grows with each update. Reaching this point means the new AppImage
+        // mounted and started: anything older can go. Off the UI thread — the launch must not wait
+        // on the disk — and only for an AppImage build, which is the only one with a folder of
+        // builds around it.
+        UpdateInstaller.appImagePath(System.getenv())?.let { running ->
+            val version = DesktopAppUpdateChecker.getCurrentVersion()
+            Thread {
+                cleanOldAppImages(running, version) { println("[Atualização] $it") }
+            }.apply { isDaemon = true }.start()
+        }
     }
 
     application {

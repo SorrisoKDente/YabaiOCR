@@ -15,6 +15,7 @@ import java.io.File
 import java.nio.file.Files
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeFalse
 import org.junit.Test
@@ -27,6 +28,33 @@ import org.junit.Test
  * touch; the queue is a temporary file.
  */
 class AnkiPanelTest {
+
+    /**
+     * One design for every «＋ Anki» button, the Android one.
+     *
+     * Compose is not drawn in the desktop tests, so the check is the wiring: the three windows ask
+     * for [AnkiActionButton] and none of them paints a brown or amber button of its own. The
+     * colour itself is [ActionButtonBackground] — the Android accent — and every window that used
+     * to hardcode a shade now reads the same constant.
+     */
+    @Test
+    fun `every anki button uses the shared android style`() {
+        val windows = listOf("ResultWindow.kt", "QuickDictWindow.kt", "HoverTooltipWindow.kt")
+        for (name in windows) {
+            val source = sequenceOf(
+                File("src/main/kotlin/dev/yabai/ocr/desktop/$name"),
+                File("desktop/src/main/kotlin/dev/yabai/ocr/desktop/$name"),
+            ).first { it.isFile }.readText()
+
+            assertTrue("$name does not use the shared Anki button", source.contains("AnkiActionButton("))
+            assertFalse("$name still paints its own Anki button", source.contains("0xFF8C5A2E"))
+        }
+        assertEquals(
+            "the accent has to be the Android one (#3D6BF3)",
+            androidx.compose.ui.graphics.Color(0xFF3D6BF3),
+            ActionButtonBackground,
+        )
+    }
 
     private val dir: File = Files.createTempDirectory("anki-panel-test").toFile()
     private val settings = DesktopSettings(File(dir, "settings.properties"), dir)

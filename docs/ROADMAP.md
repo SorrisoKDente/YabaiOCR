@@ -10405,6 +10405,134 @@ pulados), 0 falhas (`--rerun-tasks`).
 
 ---
 
+### R72 — O «＋ Anki» do desktop com o desenho do celular  `[x]` (01/12/2026)
+
+**Pedido.** «Alterar a cor do botão do +anki no desktop para ficar a mesma cor/design da versão
+Android. E me refiro a todos os botões que tem, seja no hover, no resultado de pesquisa, etc.» E
+que o padrão de design das duas interfaces fique escrito para o agente.
+
+**O que estava.** Três botões, três desenhos: `Button` marrom (`0xFF8C5A2E`) no cabeçalho do
+resultado, `Text` âmbar (`0xFFE5A93C`) no hover e `TextButton` com a cor de aviso na busca rápida e
+no verbete do resultado. No celular é um só: `actionButton` — preenchimento `accent` `#3D6BF3`,
+cantos de 12 dp, rótulo branco, 14 sp (13/12 sp na grade).
+
+**O que mudou.** `ActionButtonBackground` e `AnkiActionButton` no `DesktopTheme.kt`: a cor é o
+`accent` do `:app` e o botão é o mesmo nos três lugares (11 sp, 10 sp no hover). Nenhuma janela
+pinta mais a cor por conta própria — todas leem o composable. No `AGENTS.md` e no
+`.github/agents/yabai.md` entrou a regra «um só design nas duas interfaces»: cor, raio, padding e
+peso de texto iguais, valor num lugar só.
+
+**Testes.** `AnkiPanelTest.every anki button uses the shared android style` lê os três fontes
+(Compose não é desenhado nos testes do desktop): exige `AnkiActionButton(` em cada janela, proíbe o
+marrom antigo e confere a constante contra `#3D6BF3`.
+
+- **Limite.** Nada foi visto em tela: o teste prova a fiação e a cor, não o pixel do botão.
+
+---
+
+### R73 — Linux apaga as versões antigas ao abrir a versão atualizada  `[x]` (01/12/2026)
+
+**Pedido.** No Linux, um botão para apagar as versões antigas «ou se fizer mais sentido, deletar
+automaticamente depois que atualizar e abrir novamente a versão atualizada».
+
+**Por que automático.** O momento em que a versão nova abre é a prova de que ela funciona; um
+botão a mais só pediria ao usuário para fazer o que o app já sabe. O `UpdateInstaller` troca o
+arquivo em execução por `<nome>.old` e o download mantém o nome do asset (`Yabai_OCR-1.3.0-…`),
+então cada atualização deixa **dois** arquivos para trás — e uma pasta com três builds é uma pasta
+em que se abre o errado.
+
+**O que mudou.** `staleAppImageNames` (puro) e `cleanOldAppImages` no `UpdateInstaller.kt`; o
+`Main.kt` chama a limpeza num thread daemon, só no Linux e só num build AppImage (`APPIMAGE` no
+ambiente), logo depois de o ícone da bandeja ser instalado. Apaga `<nome>.old` e todo `.AppImage`
+de versão **anterior** na mesma pasta; mantém a versão em execução, uma mais nova baixada antes,
+`.part`/`.update` e tudo que não é AppImage. Falha de leitura ou de remoção não impede o app de
+abrir.
+
+**Testes.** `UpdateInstallerTest.only builds older than the running one are stale` (a regra, com
+1.4.0 e `.part` preservados) e `cleaning deletes the old builds and keeps the running one` (a pasta
+de verdade, com `TemporaryFolder`).
+
+- **Limite.** O teste roda no Windows sobre caminhos temporários: prova a regra e a remoção de
+  arquivos, não um AppImage montado por FUSE no Linux. Nada foi visto em tela.
+
+---
+
+### R74 — O cartão do Anki leva a tradução da frase e cada palavra com o seu significado  `[x]` (01/12/2026)
+
+**Pedido.** Dois pontos na integração com o Anki. No cartão de uma palavra, a tradução do exemplo/frase
+ficava de fora: chegava só o japonês, «geralmente o último exemplo utilizado». E no cartão da frase
+inteira o verso trazia os significados empilhados, sem a palavra original acima de cada um — «difícil
+saber a qual significado se refere a qual palavra»; o certo é o verso ler como o painel do YabaiOCR.
+
+**O que estava.** O campo `Frase` recebia só o texto japonês: `AnkiNote.word`/`sentence` nunca
+souberam da tradução que o painel do celular mostra em `Copiar tradução`. E o `Significado` do cartão
+de frase juntava até três `entry.definition` distintos com `<br><br>`, o que apaga a ligação entre a
+palavra e o sentido dela.
+
+**O que mudou.**
+
+- `AnkiNote.word(..., translation = "")` e `AnkiNote.sentence(..., translation = "")`: o campo
+  `Frase` fica com o japonês e, embaixo, a tradução do painel; um cartão sem tradução continua com o
+  campo de antes, e uma tradução sem frase é descartada — ela pertence a uma frase. Nada de campo novo
+  no tipo de nota: um tipo já criado no Anki de quem usa o app não ganharia `Tradução` (`ensureModel`
+  sai cedo quando o modelo existe), e a nota chegaria com um campo faltando.
+- `AnkiNote.sentence` monta o verso como a lista de palavras do painel: cada palavra na ordem da
+  frase, com rubi quando a leitura existe, e o significado dela embaixo (`<b>palavra</b><br>sentido`),
+  um bloco por palavra (`<br><br>`), sem repetir a mesma palavra e o mesmo sentido duas vezes.
+- `FloatingOcrService` guarda a tradução que está na tela (`lastTranslation`), limpa na análise
+  seguinte — a tradução de um texto não vale para o próximo — e a passa aos dois botões por
+  `translationOf(frase)`, que só a devolve quando a frase é a que foi analisada: no cartão vindo da
+  busca do dicionário a frase chega vazia, e a tradução da última captura não é daquele cartão. O
+  desktop não traduz a frase, então os cartões dele continuam só com o japonês.
+
+**Exemplos do Jitendex.** Pedido à parte para confirmar que o exemplo chega ao cartão com a linha `→`
+da tradução. O `AnkiNoteTest` já tinha uma definição inventada de uma linha; passou a ler a **entrada
+real do Jitendex** (呼ばれる, dois sentidos, nota, exemplo e tradução) que estava só no
+`GlossaryRendererTest`. A fixture saiu para `JitendexSample` (teste, `core/.../dict/`): o renderizador
+tira dela o texto que o painel desenha e o `AnkiNoteTest` a definição que o cartão carrega, então os
+dois lêem a mesma entrada em vez de duas cópias que podem divergir.
+
+**Testes.** `AnkiNoteTest`: o cartão de frase passou a exigir `<b>palavra</b><br>sentido` por palavra
+(o teste antigo esperava `comer` solto), mais `the sentence card puts every meaning under its own word`
+(duas palavras, cada sentido sob a sua, na ordem da frase), `the same word twice in a sentence is one
+meaning`, `the card carries the sentence translation under the Japanese text` (palavra e frase, com
+`\n` virando `<br>`), `a translation without a sentence is not written on the card` e
+`a jitendex example keeps its translation on both cards` (exige `例 …` **e** `<br>→ …` no
+`Significado` do cartão de palavra e do de frase). Mutação: fazer o `AnkiHtml.lines` descartar as
+linhas que começam com `→` derruba esse teste (o texto que sobra mostra o `例` sem a tradução) —
+restaurado, verde.
+
+- **Limite.** Nada foi visto num Anki de verdade: o teste prova o HTML dos campos. A tradução só viaja
+  no celular, porque é o único lado com tradução de frase; quem já tem o tipo de nota `Yabai` continua
+  com o mesmo template, e o verso novo é só texto nos campos que ele já mostra.
+
+---
+
+### R75 — O ✕ do painel de resultado no meio do círculo  `[x]` (01/12/2026)
+
+**Pedido.** No print do painel «Texto reconhecido», o ✕ ao lado da seta de dobrar estava fora do
+centro do círculo — o desalinhamento não era só o da câmera (R73 anterior). Pergunta junto: se o
+círculo é necessário ou se seria melhor deixar só o ✕.
+
+**Causa.** O ✕ era um `actionButton` com `setPadding(10 dp, 4 dp, 4 dp, 4 dp)`: 10 dp à esquerda e
+4 dp nos outros três lados empurram o glifo para a direita, e o fundo era um retângulo de cantos de
+12 dp — parecia um círculo sem ser um.
+
+**O que mudou.** `ResultOverlay.closeButton()`: `TextView` de 32 dp de lado, conteúdo «✕» a 15 sp,
+`Gravity.CENTER`, `includeFontPadding = false`, padding zero nos quatro lados e fundo com raio de
+metade do lado (círculo em qualquer densidade), com o mesmo contorno `card_stroke`. O círculo fica:
+é o alvo de toque visível no cabeçalho, do tamanho dos outros controles; sem ele o ✕ seria um glifo
+soltos sobre o cartão, sem área que se veja.
+
+**Teste.** `ResultOverlayLayoutTest.the header cross is centred in a real circle` mede o painel: exige
+gravidade centralizada, font padding desligado, os quatro paddings iguais, caixa quadrada e raio igual
+à metade do lado.
+
+- **Limite.** O teste do Robolectric mede a view, não o glifo: a posição óptica do «✕» dentro da fonte
+  do aparelho não é desenhada aqui.
+
+---
+
 ## 28. Integração com o Anki — plano  (27/11/2026)
 
 **Pedido.** Um botão que mande a palavra — ou a frase — para o Anki, no celular e no desktop, «da

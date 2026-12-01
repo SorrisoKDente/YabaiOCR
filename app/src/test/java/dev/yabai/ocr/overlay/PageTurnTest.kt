@@ -622,6 +622,37 @@ class PageTurnTest {
     }
 
     /** The direct child of this group that the screen describes to a reader (a control's label). */
+    /**
+     * The camera's way out: the cross sits in the middle of its circle.
+     *
+     * It used to be an `ImageView` of `ic_menu_stop`, a vector whose ink spans 6..18 of a 24 dp
+     * viewport, so the transparent margin around the cross made it read as a small, slightly shy
+     * cross inside the circle. It is a centred label now, padded the same on the four sides.
+     */
+    @Test
+    fun `the camera close keeps the cross in the middle of its circle`() {
+        FloatingOcrService.isRunning = true
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(Manifest.permission.CAMERA)
+        val controller = Robolectric.buildActivity(CameraActivity::class.java)
+        try {
+            val camera = controller.create().get()
+            val root = camera.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
+            val close = root.child(camera.getString(R.string.camera_close)) as TextView
+
+            assertEquals("✕", close.text.toString())
+            assertEquals("the cross has to be centred, not pushed to a side", Gravity.CENTER, close.gravity)
+            assertFalse("font padding would push the glyph off the middle", close.includeFontPadding)
+            assertEquals(
+                "the four sides of the circle must pad the cross the same way",
+                1,
+                setOf(close.paddingLeft, close.paddingTop, close.paddingRight, close.paddingBottom).size,
+            )
+        } finally {
+            runCatching { controller.destroy() }
+            FloatingOcrService.isRunning = false
+        }
+    }
+
     private fun ViewGroup.child(description: String): View = (0 until childCount)
         .map { getChildAt(it) }
         .firstOrNull { it.contentDescription == description }

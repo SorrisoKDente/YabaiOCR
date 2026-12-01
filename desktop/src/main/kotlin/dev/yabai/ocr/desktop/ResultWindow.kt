@@ -248,21 +248,17 @@ fun ResultWindow(
 
                             // Anki: the sentence, with the first matched word in bold
                             if (settings.showAnkiButton && recognizedText.isNotBlank()) {
-                                Button(
-                                    onClick = {
-                                        val note = AnkiNote.sentence(recognizedText, matches)
-                                        scope.launch {
-                                            val sent = withContext(Dispatchers.IO) {
-                                                sendToAnki(settings, note)
-                                            }
-                                            ankiNotice = sent.text
-                                            ankiUndo = sent.undoId
+                                // The Android button, in the same accent and shape: one control,
+                                // not a desktop shade of its own (see [AnkiActionButton]).
+                                AnkiActionButton(DesktopStrings.ankiAddSentence) {
+                                    val note = AnkiNote.sentence(recognizedText, matches)
+                                    scope.launch {
+                                        val sent = withContext(Dispatchers.IO) {
+                                            sendToAnki(settings, note)
                                         }
-                                    },
-                                    colors = ButtonDefaults.buttonColors(backgroundColor = Color(0xFF8C5A2E)),
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
-                                ) {
-                                    Text(DesktopStrings.ankiAddSentence, fontSize = 11.sp, color = Color.White, maxLines = 1, softWrap = false)
+                                        ankiNotice = sent.text
+                                        ankiUndo = sent.undoId
+                                    }
                                 }
                             }
 
@@ -731,12 +727,7 @@ private fun DictionaryMatchCard(
 
             if (showAnki) {
                 Spacer(modifier = Modifier.height(4.dp))
-                TextButton(
-                    onClick = { onAnki(match) },
-                    contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
-                ) {
-                    Text(DesktopStrings.ankiAddWord, fontSize = 11.sp, color = Color(0xFFE5A93C))
-                }
+                AnkiActionButton(DesktopStrings.ankiAddWord) { onAnki(match) }
             }
         }
     }
