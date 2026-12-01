@@ -221,9 +221,10 @@ desktop hands it to the Anki you have open; the phone hands it to AnkiDroid.
 
 The word card carries the word as the text prints it, its reading, every sense of the entry — example
 sentences and their translations included — and the recognized sentence with its translation under it.
-The sentence card keeps the whole sentence on the front; its back lists each matched word above its
-own meaning, in the order the sentence reads, the way the panel shows them. The desktop shows no
-sentence translation, so the desktop cards carry the sentence alone.
+The sentence card keeps the whole sentence on the front, with the first matched word in bold; its
+back lists each matched word above its own meaning, in the order the sentence reads, the way the
+panel shows them, and ends with the panel's translation. The desktop shows no sentence translation,
+so the desktop cards carry the sentence alone.
 
 Then **＋ Anki** on a sentence, or beside a word in the result — on the desktop also in the quick
 dictionary and the hover card. The panel says which deck took the card and offers **Undo**. A card that could not be sent waits in the queue the same settings card

@@ -10533,6 +10533,43 @@ gravidade centralizada, font padding desligado, os quatro paddings iguais, caixa
 
 ---
 
+### R76 — O cartão de frase pergunta a frase, não a primeira palavra  `[x]` (01/12/2026)
+
+**Pedido.** Depois do R74, o verso do cartão de frase estava certo, mas a frente não: mostrava só a
+primeira palavra encontrada, «ao invés de pegar a frase inteira».
+
+**Causa.** O template é um só para os dois cartões (`FRONT = "{{Palavra}}"`), e `AnkiNote.sentence`
+preenchia `Palavra` com o mesmo `head(first)` do cartão de palavra — o cartão de frase herdou a frente
+do outro. A frase ia só no `Frase`, que o template mostra **no verso**.
+
+**O que mudou.** `AnkiNote.sentence`:
+
+- `Palavra` (a frente) recebe o texto inteiro com a primeira palavra encontrada em negrito
+  (`AnkiHtml.boldAt`), e não mais o `head` da primeira ocorrência. Cartão de frase sem nenhuma palavra
+  casada também sai com a frente preenchida — antes a frente saía vazia.
+- `Frase` passa a levar **só a tradução**: o japonês já é a frente, e o `{{FrontSide}}` do template
+  repete a frente no alto do verso — escrever a frase ali de novo imprimia a frase duas vezes. Sem
+  tradução o campo fica vazio, e o verso segue com as palavras e a fonte.
+- Nada de campo novo e nada de template novo: template de tipo de nota existente é atualizado pelo
+  AnkiConnect e pelo provider do AnkiDroid, mas campo novo não, então a frente tem de sair de
+  `Palavra` mesmo. O cartão de palavra não muda em nada.
+
+**Testes.** `AnkiNoteTest`:
+
+- `the sentence card keeps the context and bolds the first matched word` virou
+  `the sentence card puts the whole sentence on the front`: exige `Palavra` = `私は<b>食べました</b>。`
+  e `Frase` vazio (sem tradução no cartão).
+- `the card carries the sentence translation under the Japanese text`: no cartão de frase a frente é a
+  frase e o `Frase` é só `Eu comi.<br>Obrigado.`; no de palavra continua `私は<b>食べました</b>。<br>Eu comi.`.
+
+**Mutação.** Devolver `AnkiFields.WORD to (first?.let { head(it) } ?: "")` ao cartão de frase derruba
+**2** testes (a frente e a tradução) — restaurado, verde.
+
+- **Limite.** Nada foi visto num Anki de verdade: o teste prova o HTML dos campos, e os cartões já
+  criados no baralho de quem usa o app continuam como estão (o campo é conteúdo da nota, não template).
+
+---
+
 ## 28. Integração com o Anki — plano  (27/11/2026)
 
 **Pedido.** Um botão que mande a palavra — ou a frase — para o Anki, no celular e no desktop, «da

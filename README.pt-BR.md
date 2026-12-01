@@ -223,9 +223,10 @@ sincronização no meio. O desktop entrega ao Anki que você tem aberto; o celul
 
 O cartão de palavra leva a palavra como o texto a imprime, a leitura, todos os sentidos do verbete —
 exemplos e as traduções deles incluídos — e a frase reconhecida com a tradução dela embaixo. O cartão
-de frase guarda a frase inteira na frente; o verso lista cada palavra encontrada acima do próprio
-significado, na ordem da frase, como o painel mostra. O desktop não mostra tradução da frase, então
-os cartões dele levam só a frase.
+de frase guarda a frase inteira na frente, com a primeira palavra encontrada em negrito; o verso
+lista cada palavra encontrada acima do próprio significado, na ordem da frase, como o painel mostra,
+e termina com a tradução do painel. O desktop não mostra tradução da frase, então os cartões dele
+levam só a frase.
 
 Depois, **＋ Anki** na frase ou ao lado de uma palavra no resultado — no desktop também na busca
 rápida e no cartão do hover. O painel diz em que baralho o cartão entrou e oferece **Desfazer**. Um cartão que não pôde ser enviado espera na fila que o mesmo

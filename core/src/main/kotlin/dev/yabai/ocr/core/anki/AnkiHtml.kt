@@ -59,7 +59,7 @@ object AnkiHtml {
         return out.toString()
     }
 
-    /** A definition escaped with one sense per line: the body both cards print. */
+    /** A block of text — a definition's senses, the sentence's translation — escaped, one line each. */
     fun lines(definition: String): String = escape(definition.trim()).replace("\n", "<br>")
 
     /** The definition as the word card shows it: escaped, one sense per line, with the tags last. */

@@ -156,7 +156,7 @@ ONNX é `compileOnly` no core: quem consome (`:desktop`, `:app`) traz o runtime.
 
 | arquivo | papel |
 | --- | --- |
-| `anki/AnkiNote.kt` | o cartão: os cinco campos (`Palavra`, `Leitura`, `Significado`, `Frase`, `Fonte`), o cartão de palavra (rubi sobre a superfície que a frase imprime, leitura, significado, frase — com a tradução do painel embaixo, quando há — e dicionário · data) e o de frase (texto inteiro, primeira palavra em negrito, e um bloco palavra → significado por palavra encontrada) |
+| `anki/AnkiNote.kt` | o cartão: os cinco campos (`Palavra`, `Leitura`, `Significado`, `Frase`, `Fonte`), o cartão de palavra (rubi sobre a superfície que a frase imprime, leitura, significado, frase — com a tradução do painel embaixo, quando há — e dicionário · data) e o de frase (o texto inteiro na frente, com a primeira palavra encontrada em negrito, e no verso um bloco palavra → significado por palavra encontrada, e, no `Frase`, só a tradução do painel — a frase já é a frente) |
 | `anki/AnkiTemplate.kt` | o nome e os dois modelos (frente e verso) do tipo de nota `Yabai` que o gateway cria no AnkiDroid |
 | `anki/AnkiHtml.kt` | escape, rubi (`<ruby>` sobre cada trecho de kanji que a leitura cobre), definição com um sentido por linha, negrito por offsets e `plain` — o cartão sem marcação, sem a leitura do `<rt>`, para a área de transferência e a partilha |
 | `anki/AnkiQueue.kt` | a fila local (`anki-queue.jsonl`): dedupe por baralho + primeiro campo (`keyOf`), `enqueue` a devolver se a linha chegou ao arquivo, `markFailed` para o motivo, `remove` no envio e no «Desfazer», e o teto de 500 cartões que descarta os mais antigos |

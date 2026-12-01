@@ -31,7 +31,11 @@ data class AnkiNote(
     val fields: Map<String, String>,
     val tags: List<String> = emptyList(),
 ) {
-    /** The word field; it is what makes two cards the same card. */
+    /**
+     * The front field — the word on a word card, the whole sentence on a sentence card.
+     *
+     * It is also what makes two cards the same card: the queue and the de-duplication key on it.
+     */
     val firstField: String get() = fields[AnkiFields.WORD].orEmpty()
 
     fun field(name: String): String = fields[name].orEmpty()
@@ -60,7 +64,7 @@ data class AnkiNote(
                 AnkiFields.WORD to head(match),
                 AnkiFields.READING to AnkiHtml.escape(entry.reading),
                 AnkiFields.MEANING to AnkiHtml.definition(entry.definition, entry.tags),
-                AnkiFields.SENTENCE to sentenceField(
+                AnkiFields.SENTENCE to sentenceWithTranslation(
                     AnkiHtml.boldAt(sentence, match.start, match.end),
                     translation,
                 ),
@@ -70,12 +74,18 @@ data class AnkiNote(
         }
 
         /**
-         * A card for the whole recognized sentence, with the first matched word in bold.
+         * A card for the whole recognized sentence: the sentence on the front, its words on the back.
          *
-         * It keeps the context the word appeared in, which is the point of a sentence card. The
-         * meaning is the panel's word list written out: each word on a line of its own with **its**
-         * meaning under it, in the sentence's order — a list of bare definitions left the reader
-         * guessing which meaning belonged to which word.
+         * The two cards share one template, whose front is `Palavra`, and that is what the two
+         * fields are shaped around here. The front is the sentence itself, with its first matched
+         * word in bold: a sentence card is read from the context, and the answers belong to the
+         * back. `Frase` carries the translation alone — the Japanese is already the front, and
+         * `{{FrontSide}}` prints it again at the top of the back — where a word card, whose front is
+         * the word, puts the sentence there with the translation under it.
+         *
+         * The meaning is the panel's word list written out: each word on a line of its own with
+         * **its** meaning under it, in the sentence's order — a list of bare definitions left the
+         * reader guessing which meaning belonged to which word.
          */
         fun sentence(
             text: String,
@@ -83,30 +93,23 @@ data class AnkiNote(
             date: String = today(),
             translation: String = "",
         ): AnkiNote {
-            val first = matches.minByOrNull { it.start }
-            val meaning = matches
-                .sortedBy { it.start }
+            val ordered = matches.sortedBy { it.start }
+            val first = ordered.firstOrNull()
+            val meaning = ordered
                 .filter { it.entry.definition.isNotBlank() }
                 .distinctBy { it.surface to it.entry.definition }
                 .joinToString("<br><br>") { meaningPair(it) }
-            val dictionaries = matches
+            val dictionaries = ordered
                 .map { it.dictionaryTitle }
                 .filter { it.isNotBlank() }
                 .distinct()
                 .joinToString(", ")
 
             val fields = linkedMapOf(
-                AnkiFields.WORD to (first?.let { head(it) } ?: ""),
+                AnkiFields.WORD to AnkiHtml.boldAt(text, first?.start ?: -1, first?.end ?: -1),
                 AnkiFields.READING to AnkiHtml.escape(first?.entry?.reading.orEmpty()),
                 AnkiFields.MEANING to meaning,
-                AnkiFields.SENTENCE to sentenceField(
-                    AnkiHtml.boldAt(
-                        text,
-                        first?.start ?: -1,
-                        first?.end ?: -1,
-                    ),
-                    translation,
-                ),
+                AnkiFields.SENTENCE to AnkiHtml.lines(translation),
                 AnkiFields.SOURCE to AnkiHtml.escape(source(dictionaries, date)),
             )
             return AnkiNote(fields)
@@ -129,14 +132,14 @@ data class AnkiNote(
             "<b>" + head(match) + "</b><br>" + AnkiHtml.lines(match.entry.definition)
 
         /**
-         * The sentence with the translation under it.
+         * The word card's `Frase`: the sentence with the translation under it.
          *
          * A translation without a sentence is dropped: it belongs to a sentence, and a card with no
          * recognized text (a search, the quick dictionary) has nothing for it to translate.
          */
-        private fun sentenceField(sentence: String, translation: String): String {
+        private fun sentenceWithTranslation(sentence: String, translation: String): String {
             val line = AnkiHtml.lines(translation)
-            return if (sentence.isBlank() || line.isBlank()) sentence else sentence + "<br>" + line
+            return if (sentence.isBlank() || line.isBlank()) sentence else "$sentence<br>$line"
         }
 
         private fun source(dictionary: String, date: String): String =

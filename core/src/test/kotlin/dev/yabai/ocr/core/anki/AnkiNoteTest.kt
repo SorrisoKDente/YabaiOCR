@@ -94,7 +94,7 @@ class AnkiNoteTest {
     }
 
     @Test
-    fun `the sentence card keeps the context and bolds the first matched word`() {
+    fun `the sentence card puts the whole sentence on the front`() {
         val text = "私は食べました。"
         val note = AnkiNote.sentence(
             text,
@@ -102,11 +102,10 @@ class AnkiNoteTest {
             "27/11/2026",
         )
 
-        assertEquals("<ruby>食<rt>た</rt></ruby>べました", note.field(AnkiFields.WORD))
-        assertEquals(
-            "私は<b>食べました</b>。",
-            note.field(AnkiFields.SENTENCE),
-        )
+        // The front is `Palavra`; it used to carry only the first matched word, so the card asked
+        // the reader a word instead of the sentence it was made from.
+        assertEquals("私は<b>食べました</b>。", note.field(AnkiFields.WORD))
+        assertEquals("", note.field(AnkiFields.SENTENCE))
         assertEquals("<b><ruby>食<rt>た</rt></ruby>べました</b><br>comer", note.field(AnkiFields.MEANING))
         assertEquals("Jitendex · 27/11/2026", note.field(AnkiFields.SOURCE))
     }
@@ -169,7 +168,10 @@ class AnkiNoteTest {
             "27/11/2026",
             translation = "Eu comi.\nObrigado.",
         )
-        assertEquals("私は<b>食べました</b>。<br>Eu comi.<br>Obrigado.", sentence.field(AnkiFields.SENTENCE))
+        // The sentence is the front of the card, and `{{FrontSide}}` already prints it on the back:
+        // `Frase` carries the translation alone, instead of the sentence a second time.
+        assertEquals("私は<b>食べました</b>。", sentence.field(AnkiFields.WORD))
+        assertEquals("Eu comi.<br>Obrigado.", sentence.field(AnkiFields.SENTENCE))
     }
 
     /** A card with no recognized sentence gets no translation: it belongs to a sentence. */
