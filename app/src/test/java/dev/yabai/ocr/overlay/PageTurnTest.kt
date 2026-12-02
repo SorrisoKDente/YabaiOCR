@@ -555,14 +555,78 @@ class PageTurnTest {
         val controller = Robolectric.buildActivity(CameraActivity::class.java)
         try {
             val camera = controller.create().get()
+            // R79: the wait sits in a frame of its own, and it is that frame that turns.
             val card = camera.findViewById<ViewGroup>(android.R.id.content)
                 .findViewWithTag<View>(CameraActivity.LOADING_TAG)
+            val frame = card.parent as View
 
             camera.applyPhotoFrame(turn = 270)
-            assertEquals("«Reconhecendo…» still lies on its side", 270f, card.rotation, 0.01f)
+            assertEquals("«Reconhecendo…» still lies on its side", 270f, frame.rotation, 0.01f)
 
             camera.applyPhotoFrame(turn = 0)
-            assertEquals("upright, the indicator is still turned", 0f, card.rotation, 0.01f)
+            assertEquals("upright, the indicator is still turned", 0f, frame.rotation, 0.01f)
+        } finally {
+            runCatching { controller.destroy() }
+            FloatingOcrService.isRunning = false
+        }
+    }
+
+    /**
+     * R79: the wait sits at the top of the picture and is no longer than it is upright.
+     *
+     * Laid out across the window, the bar was as long as whichever side the window had: with the
+     * phone on its side it was a strip across the whole landscape screen, and «Cancelar» ended
+     * under the shutter — the way out of the wait was cut in half. In the phone's frame, as wide as
+     * its short side, the bar is the same one in either position, and it is at the top of the
+     * picture rather than over its middle.
+     */
+    @Test
+    fun `the wait is at the top of the picture and no wider than it is upright`() {
+        FloatingOcrService.isRunning = true
+        shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(Manifest.permission.CAMERA)
+        val controller = Robolectric.buildActivity(CameraActivity::class.java)
+        try {
+            val camera = controller.create().get()
+            val root = camera.findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as ViewGroup
+            val bar = root.findViewWithTag<View>(CameraActivity.LOADING_TAG)
+            bar.visibility = View.VISIBLE
+
+            fun lay() {
+                val metrics = camera.resources.displayMetrics
+                root.measure(
+                    View.MeasureSpec.makeMeasureSpec(metrics.widthPixels, View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(metrics.heightPixels, View.MeasureSpec.EXACTLY),
+                )
+                root.layout(0, 0, metrics.widthPixels, metrics.heightPixels)
+            }
+
+            lay()
+            assertEquals("the wait is not as wide as it is upright", camera.dp(320 - 32), bar.width)
+            assertEquals("the wait is not at the top of the picture", camera.dp(72), bar.top)
+
+            // The phone on its side, with the window turning with it: a 640×320 window.
+            RuntimeEnvironment.setQualifiers("w640dp-h320dp-land-mdpi")
+            CameraActivity::class.java
+                .getDeclaredMethod("onConfigurationChanged", Configuration::class.java)
+                .apply { isAccessible = true }
+                .invoke(camera, Configuration(camera.resources.configuration))
+            lay()
+
+            assertEquals(
+                "the display did not turn in this test",
+                640,
+                ScreenMetrics.real(camera).widthPixels,
+            )
+            assertEquals(
+                "the wait grew with the window: it is a strip across the whole screen",
+                camera.dp(320 - 32),
+                bar.width,
+            )
+            assertEquals("the wait is not at the top of the picture", camera.dp(72), bar.top)
+            assertTrue(
+                "the wait is over the middle of the picture: ${bar.top}..${bar.bottom}",
+                bar.bottom < 320 / 2,
+            )
         } finally {
             runCatching { controller.destroy() }
             FloatingOcrService.isRunning = false

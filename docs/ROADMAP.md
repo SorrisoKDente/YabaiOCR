@@ -10642,6 +10642,46 @@ giro e as duas caixas — a de hoje e a de antes da correção.
 - **Limite.** A leitura foi feita no recorte do print (506×720), não na foto original do celular: os
   pixels das caixas valem para essa imagem. Nada foi visto num aparelho com a correção.
 
+### R79 — A barra do «Reconhecendo…» fica no alto da foto e não estica com o celular deitado  `[x]` (02/12/2026)
+
+**Pedido.** Com o celular deitado, a barra de «Reconhecendo…» fica comprida demais e o botão
+«Cancelar» sai cortado, como no print. Pedido: em vez de centralizada, no alto — «que é como funciona
+no reconhecimento de texto» — e, de lado, no máximo o tamanho que ela tem com o celular em pé.
+
+**Causa, no layout.** A barra é filha direta do `FrameLayout` da tela, com `MATCH_PARENT` e gravidade
+central: a largura que ela toma é a **da janela**. Em pé isso dá o lado curto do celular; com a janela
+deitada dá o lado comprido — no print, uma faixa de 1568 dp atravessando a tela toda. Como o «Cancelar»
+é o último filho da linha, ele foi parar embaixo do disparo (o círculo branco desenhado por cima, em
+1325..1460 px de 1600 × 720) e saiu cortado pela metade. Não era o texto nem a fonte: era a barra
+medindo o lado errado do celular.
+
+**O que mudou.** A barra ganhou um quadro próprio, `loadingFrame`, que entra no `placeInPhoneFrame`
+junto com a pré-visualização e a foto parada — o mesmo quadro do celular que a página do seletor usa
+(R48h/R48g). A largura dela é fixada no `applyPhotoFrame`: `lado curto da tela − 32 dp`, **sempre** —
+288 dp no aparelho de teste, com o celular em pé ou deitado. Ela fica presa ao topo do quadro
+(`Gravity.TOP`), a `LOADING_TOP` = 72 dp da borda — 16 dp da borda, 44 dp do ✕ e 12 dp de folga, então
+nunca encosta no ✕ da câmera. O giro está no quadro (`rotation = turn`), o que mantém o R48l inteiro:
+com o giro automático desligado, a barra gira e vai para o alto **da foto**, no lado da janela que
+mostra o topo dela, e não para o alto da janela. `loading.visibility` continua sendo o único
+interruptor do espera (o quadro fica sempre visível, vazio).
+
+**Testes.** `PageTurnTest.the wait is at the top of the picture and no wider than it is upright` mede
+o layout de verdade em Robolectric: em pé (320 × 640) a barra tem 288 dp e começa a 72 dp do topo;
+depois a janela vira com o celular (640 × 320) e ela continua com 288 dp — não com os 608 dp que a
+largura da janela daria —, ainda a 72 dp do topo e acima da metade da tela, longe do disparo.
+`the reading indicator turns with the phone's frame` passou a olhar o quadro da barra
+(`card.parent`), que é quem gira.
+
+**Mutação.** Devolver a barra à largura do quadro
+(`bar.width = FrameLayout.LayoutParams.MATCH_PARENT`) derruba
+`the wait is at the top of the picture and no wider than it is upright` no segundo trecho
+(288 → 640 dp) — restaurado, verde.
+
+- **Limite.** Nada foi visto num aparelho: o teste prova o layout medido, não o desenho sobre o visor
+  nem a posição do disparo em cada tela. O print do usuário foi lido como referência (1600 × 720,
+  barra de ~1400 px, «Cancelar» sob o círculo branco).
+
+
 ---
 
 ## 28. Integração com o Anki — plano  (27/11/2026)

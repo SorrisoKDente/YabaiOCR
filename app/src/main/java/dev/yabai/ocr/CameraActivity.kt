@@ -65,6 +65,9 @@ class CameraActivity : AppCompatActivity() {
     private lateinit var previewView: PreviewView
     private lateinit var frozenPhoto: ImageView
     private lateinit var loading: View
+
+    /** The phone's frame the wait sits in, so «Reconhecendo…» is at the top of the picture (R79). */
+    private lateinit var loadingFrame: FrameLayout
     private lateinit var shutter: View
     private lateinit var close: View
 
@@ -160,23 +163,27 @@ class CameraActivity : AppCompatActivity() {
             visibility = View.GONE
         }
         loading = buildLoading()
+        loadingFrame = FrameLayout(this).apply {
+            addView(
+                loading,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.TOP or Gravity.CENTER_HORIZONTAL,
+                ).apply { topMargin = dp(LOADING_TOP) },
+            )
+        }
         shutter = buildShutter()
         close = buildClose()
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         root.addView(previewView, matchParent())
         root.addView(frozenPhoto, matchParent())
-        root.addView(
-            loading,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER,
-            ).apply {
-                leftMargin = dp(16)
-                rightMargin = dp(16)
-            },
-        )
+        // The wait gets a frame of its own, laid out like the picture: at the top of the phone's
+        // frame instead of over the middle of the window, and no wider than the phone (R79). The
+        // frame stays up while the bar inside it is hidden, so showing the wait is still the one
+        // `loading.visibility` the cancel and the handoff use (R48m).
+        root.addView(loadingFrame, matchParent())
         // Targets, not content: they keep their place on the phone (R48p).
         root.addView(close, FrameLayout.LayoutParams(dp(44), dp(44)))
         root.addView(shutter, FrameLayout.LayoutParams(dp(76), dp(76)))
@@ -301,13 +308,18 @@ class CameraActivity : AppCompatActivity() {
         // The whole display — the same measurement the picker's page uses (R48j).
         val screen = ScreenMetrics.real(this)
         placeInPhoneFrame(
-            listOf(previewView, frozenPhoto),
+            listOf(previewView, frozenPhoto, loadingFrame),
             screen.widthPixels,
             screen.heightPixels,
             turn,
         )
-        // Content, like the picture: turned with it, «Reconhecendo…» stays readable (R48l).
-        loading.rotation = turn.toFloat()
+        // The wait is content, like the picture: in that frame, turned with it (R48l), and as wide
+        // as the phone's short side, so it is the same bar upright or sideways (R79). Sized to the
+        // window instead, it took the window's long side with the phone on its side — a strip
+        // across the whole screen, with «Cancelar» under the shutter.
+        val bar = loading.layoutParams as FrameLayout.LayoutParams
+        bar.width = minOf(screen.widthPixels, screen.heightPixels) - dp(2 * 16)
+        loading.layoutParams = bar
     }
 
     private fun matchParent() = FrameLayout.LayoutParams(
@@ -597,5 +609,8 @@ class CameraActivity : AppCompatActivity() {
     companion object {
         /** Tag on the loading card, so a layout test can find it without walking the tree. */
         const val LOADING_TAG = "yabai.cameraLoading"
+
+        /** How far below the frame's top the wait sits: clear of the ✕, at the top of the photo. */
+        const val LOADING_TOP = 72
     }
 }
