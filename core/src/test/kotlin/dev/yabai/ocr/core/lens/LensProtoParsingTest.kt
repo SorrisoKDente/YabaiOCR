@@ -2,6 +2,8 @@ package dev.yabai.ocr.core.lens
 
 import dev.yabai.ocr.core.proto.ProtoReader
 import dev.yabai.ocr.core.proto.ProtoWriter
+import kotlin.math.PI
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -312,6 +314,58 @@ class LensProtoParsingTest {
         assertEquals(90, box.y)
         assertEquals(129, box.width)
         assertEquals(102, box.height)
+    }
+
+    /**
+     * R78, from the page in the report. The little annotation 同時 is **printed stacked** (同 over
+     * 時), and Lens hands it over as a line turned a right angle: the two characters along `width`,
+     * `rotation` at 90°. Drawn without the turn, the box lay wide and flat **across** the characters
+     * and across the column of the balloon behind them — the crossing the user photographed. The same
+     * response has every column of every balloon between 0,0° and 0,3°, so those boxes must not move.
+     *
+     * The fixture is the real answer of the endpoint for that page, kept whole so the test measures
+     * what Lens really reports and not what this test would like it to report.
+     */
+    @Test
+    fun `the sideways annotation of the reported page lies along its column`() {
+        val parsed = LensProto.parseResponse(
+            resource("lens_sideways_line.bin"),
+            imageWidth = 506,
+            imageHeight = 720,
+        )
+        val lines = parsed.paragraphs.flatMap { it.lines }
+        fun geometryOf(text: String) = lines.first { line ->
+            line.words.joinToString("") { it.plainText + it.separator }.trim() == text
+        }.geometry!!
+
+        val annotation = geometryOf("同時")
+        assertEquals("Lens no longer reports this line turned", 1.5714f, annotation.rotation, 0.01f)
+        // 同 over 時 is taller than it is wide, and the box has to say so: without the turn the same
+        // line is boxed 24 wide and 11 tall, lying across the characters and across the column.
+        assertEquals(PixelBox(228, 100, 11, 24), annotation.toPixels(506, 720))
+
+        // The column of the balloon beside it was never turned and keeps the box it always had.
+        val column = geometryOf("エイダ姫と")
+        assertTrue("the column came back turned", abs(column.rotation) < 0.05f)
+        assertEquals(PixelBox(258, 104, 10, 55), column.toPixels(506, 720))
+    }
+
+    /**
+     * R78: a box whose line is turned has its long side in `width`, so the sides have to be turned
+     * back onto the picture's axes — otherwise the box lies across the text it stands for.
+     */
+    @Test
+    fun `a line turned sideways is boxed along it`() {
+        val sideways = LensProto.Geometry(
+            centerX = 0.5f,
+            centerY = 0.5f,
+            width = 0.8f,
+            height = 0.1f,
+            rotation = (PI / 2).toFloat(),
+            coordinateType = LensProto.COORDINATE_TYPE_NORMALIZED,
+        )
+
+        assertEquals("the box did not follow the turn of the line", PixelBox(450, 100, 100, 800), sideways.toPixels(1000, 1000))
     }
 
     @Test

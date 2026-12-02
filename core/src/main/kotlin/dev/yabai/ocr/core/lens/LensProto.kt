@@ -4,6 +4,9 @@ import dev.yabai.ocr.core.proto.ProtoReader
 import dev.yabai.ocr.core.proto.ProtoWriter
 import dev.yabai.ocr.core.proto.ProtoWriter.Companion.WIRE_LENGTH_DELIMITED
 import dev.yabai.ocr.core.proto.ProtoWriter.Companion.WIRE_VARINT
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * Hand-written mirror of the protobuf messages that Google Lens/Chromium exchanges with
@@ -293,6 +296,7 @@ object LensProto {
         var centerY = 0f
         var width = 0f
         var height = 0f
+        var rotation = 0f
         var coordinateType = 0
 
         val reader = ProtoReader(bytes)
@@ -303,12 +307,12 @@ object LensProto {
                 tag.field == 2 && tag.wireType == ProtoWriter.WIRE_FIXED32 -> centerY = reader.readFloat()
                 tag.field == 3 && tag.wireType == ProtoWriter.WIRE_FIXED32 -> width = reader.readFloat()
                 tag.field == 4 && tag.wireType == ProtoWriter.WIRE_FIXED32 -> height = reader.readFloat()
-                tag.field == 5 && tag.wireType == ProtoWriter.WIRE_FIXED32 -> reader.readFloat() // rotation
+                tag.field == 5 && tag.wireType == ProtoWriter.WIRE_FIXED32 -> rotation = reader.readFloat()
                 tag.field == 6 && tag.wireType == WIRE_VARINT -> coordinateType = reader.readVarint().toInt()
                 else -> reader.skip(tag.wireType)
             }
         }
-        return Geometry(centerX, centerY, width, height, coordinateType)
+        return Geometry(centerX, centerY, width, height, rotation, coordinateType)
     }
 
     // --- decoded shapes ------------------------------------------------------------------------
@@ -321,12 +325,20 @@ object LensProto {
 
     class ParsedWord(val plainText: String, val hasSeparator: Boolean, val separator: String, val geometry: Geometry?)
 
-    /** Normalised (0..1) box as returned by Lens. */
+    /**
+     * Normalised (0..1) box as returned by Lens.
+     *
+     * [width] and [height] are the sides **of the line**, not of the picture's axes, and [rotation]
+     * (radians) is how far the line is turned: a caption set sideways comes back with its long side
+     * in [width] and the whole box at a right angle. [rotation] is zero for the text that runs along
+     * the picture.
+     */
     data class Geometry(
         val centerX: Float,
         val centerY: Float,
         val width: Float,
         val height: Float,
+        val rotation: Float,
         val coordinateType: Int,
     ) {
         val isNormalized: Boolean get() = coordinateType == COORDINATE_TYPE_NORMALIZED
@@ -337,17 +349,28 @@ object LensProto {
          * Lens reports a centre and a size, so the arithmetic routinely puts a box a few pixels past
          * the right or bottom edge. A box that claims to start outside the picture is not usable as a
          * tap target, so it is cut to the image here, once, for every consumer.
+         *
+         * The sides are turned back onto the picture's axes first: the rest of the app speaks
+         * axis-aligned boxes, and a line whose long side is turned — the small annotation the page
+         * prints stacked, which Lens reports at a right angle — would otherwise be boxed **across**
+         * the characters it covers (R78). A line that is not turned comes out exactly as before.
          */
         fun toPixels(imageWidth: Int, imageHeight: Int): PixelBox {
-            val w = Math.round(width * imageWidth)
-            val h = Math.round(height * imageHeight)
-            val rawX = Math.round((centerX * imageWidth) - (w / 2f))
-            val rawY = Math.round((centerY * imageHeight) - (h / 2f))
+            val w = Math.round(width * imageWidth).toFloat()
+            val h = Math.round(height * imageHeight).toFloat()
+            val cos = abs(cos(rotation))
+            val sin = abs(sin(rotation))
+            // The line's own sides, turned onto the picture's axes. A line that is not turned keeps
+            // them as they are: cos is 1 and sin is 0.
+            val drawnWidth = Math.round(w * cos + h * sin)
+            val drawnHeight = Math.round(w * sin + h * cos)
+            val rawX = Math.round((centerX * imageWidth) - (drawnWidth / 2f))
+            val rawY = Math.round((centerY * imageHeight) - (drawnHeight / 2f))
 
             val left = rawX.coerceIn(0, imageWidth)
             val top = rawY.coerceIn(0, imageHeight)
-            val right = (rawX + w).coerceIn(left, imageWidth)
-            val bottom = (rawY + h).coerceIn(top, imageHeight)
+            val right = (rawX + drawnWidth).coerceIn(left, imageWidth)
+            val bottom = (rawY + drawnHeight).coerceIn(top, imageHeight)
 
             return PixelBox(left, top, right - left, bottom - top)
         }

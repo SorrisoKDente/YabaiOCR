@@ -10595,6 +10595,53 @@ verde.
 - **Limite.** Nada foi visto num aparelho: o teste prova o desenho do botão, não o contraste do
   vermelho sobre o visor em cada foto.
 
+### R78 — A caixa do texto reconhecido deixa de se deitar atravessada sobre a linha  `[x]` (02/12/2026)
+
+**Pedido.** No print da câmera, alguns balões azuis do texto reconhecido ficaram na direção errada —
+«tem um que está na horizontal em cima de um texto na vertical e outro que está na vertical em cima
+de um texto na horizontal».
+
+**Causa, medida na página do print.** O Lens entrega a caixa de cada linha como um retângulo
+**girado junto com a linha** (`CenterRotatedBox`: centro, lados e `rotation`, em radianos). A página
+do print foi enviada ao endpoint de verdade e o que voltou, por linha, é isto:
+
+| linha | giro | lados (px) | caixa com o giro | caixa sem o giro |
+| --- | --- | --- | --- | --- |
+| `同時` — a anotação impressa empilhada (同 sobre 時) | **90,0°** | 24 × 11 | 11 × 24 **em pé**, sobre os dois caracteres | 24 × 11 **deitada**, atravessada |
+| `3` — o ざ estilizado | −87,9° | 39 × 39 | 40 × 40 | 39 × 39 (quase igual) |
+| `エイダ姫と` — coluna de balão | 0,3° | 10 × 55 | 10 × 55 | 10 × 55 |
+| `あるっちゃ`, `システム上の･･`, `未発見のハグに`, … | 0,0° – 0,3° | fina e alta | igual | igual |
+
+Nas 23 linhas da página **nenhuma coluna de balão veio girada**; as únicas linhas a ~90° são
+anotações pequenas. A do `同時`, conferida no print, é a caixa deitada que corta a coluna empilhada —
+o cruzamento denunciado. O `LensProto` lia o campo 5 e o jogava fora, e o `toPixels` montava o
+retângulo com `width` e `height` como se toda linha estivesse deitada na horizontal do papel; por
+isso a anotação em pé ganhava caixa deitada, e o `merge` — que decide a direção por
+`height >= width` — ainda a punha no grupo errado.
+
+**O que mudou.** `Geometry` guarda `rotation`, e o `toPixels` gira os lados de volta para os eixos da
+imagem antes de cortar a caixa na borda: `largura = round(w·|cos| + h·|sin|)`,
+`altura = round(w·|sin| + h·|cos|)`, com `w` e `h` arredondados como antes. Sem giro, `cos` é 1 e
+`sin` é 0, então a caixa sai idêntica à de antes — as colunas de balão da própria página do print
+continuam medindo os mesmos pixels, e o `lens_response.bin` gravado do endpoint (giros de ~0,001 rad)
+idem.
+
+**Testes.** `LensProtoParsingTest.the sideways annotation of the reported page lies along its column`
+sobre a fixture nova `lens_sideways_line.bin` — a resposta real do endpoint para essa página (5791
+bytes, 506×720): exige o giro de 90,0° na `同時`, a caixa em pé `(228,100 11×24)` e a coluna
+`エイダ姫と` intocada em `(258,104 10×55)`. `a line turned sideways is boxed along it` cobre a conta
+sozinha, com números redondos (800×100 com giro de 90° vira 100×800).
+
+**Mutação.** Montar a caixa sem girar os lados (`drawnWidth = round(w)`, `drawnHeight = round(h)`)
+derruba as duas provas; ler o campo 5 sem guardar derruba a da página real — restaurado, verde.
+
+**Evidência.** A sonda `LensRotationProbe` (temporária, `-Plive=1`) foi quem levantou a tabela acima:
+enviou o recorte da página ao endpoint (HTTP 200, `language=ja`, 23 linhas) e imprimiu, por linha, o
+giro e as duas caixas — a de hoje e a de antes da correção.
+
+- **Limite.** A leitura foi feita no recorte do print (506×720), não na foto original do celular: os
+  pixels das caixas valem para essa imagem. Nada foi visto num aparelho com a correção.
+
 ---
 
 ## 28. Integração com o Anki — plano  (27/11/2026)
