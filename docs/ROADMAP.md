@@ -10568,6 +10568,33 @@ do outro. A frase ia só no `Frase`, que o template mostra **no verso**.
 - **Limite.** Nada foi visto num Anki de verdade: o teste prova o HTML dos campos, e os cartões já
   criados no baralho de quem usa o app continuam como estão (o campo é conteúdo da nota, não template).
 
+### R77 — O ✕ da câmera e do texto reconhecido perde o círculo e fica vermelho  `[x]` (02/12/2026)
+
+**Pedido.** O R75 pôs o ✕ de cada tela no meio de um círculo seu, e o desenho do círculo saiu
+desalinhado na câmera. O pedido foi tirar o círculo — «para evitar esse problema» — e pintar o ✕ de
+vermelho, nas duas telas: a câmera e o texto reconhecido.
+
+**O que mudou.**
+
+- `CameraActivity.buildClose` e `ResultOverlay.closeButton`: nenhum `background`. O ✕ é o botão, sem
+  anel em volta que possa discordar da posição do glifo; a área de toque continua a de antes (44 dp na
+  câmera, 32 dp no painel), que é o que o layout mede.
+- A cor é a `warn` do app — o mesmo vermelho de «Fechar» e de «Encerrar» —, em vez do branco da câmera
+  e do `text_primary` do painel. Uma cor, um lugar (`colors.xml`).
+- O glifo da câmera subiu de 20 sp para 24 sp: sem o círculo, um ✕ pequeno some no visor.
+
+**Testes.** `PageTurnTest.the camera close is a bare red cross` e
+`ResultOverlayLayoutTest.the header cross is bare, red and centred` exigem `background == null`, a cor
+`warn` e o glifo centrado; `ActionButtonWiringTest.the result panel's close cross is red on the light
+panel` troca o `text_primary` pela cor `warn`.
+
+**Mutação.** Devolver `background = GradientDrawable()` (o anel) derruba
+`the camera close is a bare red cross` e `the header cross is bare, red and centred` — restaurado,
+verde.
+
+- **Limite.** Nada foi visto num aparelho: o teste prova o desenho do botão, não o contraste do
+  vermelho sobre o visor em cada foto.
+
 ---
 
 ## 28. Integração com o Anki — plano  (27/11/2026)

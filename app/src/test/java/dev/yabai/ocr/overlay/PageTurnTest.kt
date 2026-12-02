@@ -32,6 +32,7 @@ import dev.yabai.ocr.service.FloatingOcrService
 import dev.yabai.ocr.util.dp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -621,16 +622,15 @@ class PageTurnTest {
         layout(0, 0, 320, 640)
     }
 
-    /** The direct child of this group that the screen describes to a reader (a control's label). */
     /**
-     * The camera's way out: the cross sits in the middle of its circle.
+     * The camera's way out: a bare red cross, with no circle to be off the middle of.
      *
      * It used to be an `ImageView` of `ic_menu_stop`, a vector whose ink spans 6..18 of a 24 dp
      * viewport, so the transparent margin around the cross made it read as a small, slightly shy
-     * cross inside the circle. It is a centred label now, padded the same on the four sides.
+     * cross inside a circle. The circle is gone; the cross is the button, centred by gravity.
      */
     @Test
-    fun `the camera close keeps the cross in the middle of its circle`() {
+    fun `the camera close is a bare red cross`() {
         FloatingOcrService.isRunning = true
         shadowOf(RuntimeEnvironment.getApplication()).denyPermissions(Manifest.permission.CAMERA)
         val controller = Robolectric.buildActivity(CameraActivity::class.java)
@@ -640,19 +640,21 @@ class PageTurnTest {
             val close = root.child(camera.getString(R.string.camera_close)) as TextView
 
             assertEquals("✕", close.text.toString())
+            assertNull("the cross still has a circle around it", close.background)
+            assertEquals(
+                "the cross is not red",
+                camera.getColor(R.color.warn),
+                close.currentTextColor,
+            )
             assertEquals("the cross has to be centred, not pushed to a side", Gravity.CENTER, close.gravity)
             assertFalse("font padding would push the glyph off the middle", close.includeFontPadding)
-            assertEquals(
-                "the four sides of the circle must pad the cross the same way",
-                1,
-                setOf(close.paddingLeft, close.paddingTop, close.paddingRight, close.paddingBottom).size,
-            )
         } finally {
             runCatching { controller.destroy() }
             FloatingOcrService.isRunning = false
         }
     }
 
+    /** The direct child of this group that the screen describes to a reader (a control's label). */
     private fun ViewGroup.child(description: String): View = (0 until childCount)
         .map { getChildAt(it) }
         .firstOrNull { it.contentDescription == description }

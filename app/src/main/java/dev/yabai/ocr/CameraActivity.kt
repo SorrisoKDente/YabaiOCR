@@ -269,26 +269,20 @@ class CameraActivity : AppCompatActivity() {
     }
 
     /**
-     * The way out of the camera: a cross in the middle of its circle.
+     * The way out of the camera: a red cross, bare on the dark preview.
      *
      * Drawn as a label, not as an [ImageView] of `ic_menu_stop`: the vector carries its own
      * transparent margin around the cross (the ink spans 6..18 of a 24 dp viewport), so the icon
-     * read as a small, slightly shy cross inside the circle instead of a centred one. The view
-     * centres the glyph itself, and the padding is equal on all four sides so the circle is the
-     * only thing around it.
+     * read as a small, slightly shy cross. There is no circle behind it any more — the cross was
+     * never quite in the middle of one — so nothing is left to misalign: the view centres the glyph
+     * itself, and the cross is the button.
      */
     private fun buildClose(): View = TextView(this).apply {
         text = "✕"
-        setTextColor(Color.WHITE)
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+        setTextColor(getColor(R.color.warn))
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
         gravity = Gravity.CENTER
         includeFontPadding = false
-        setPadding(dp(10), dp(10), dp(10), dp(10))
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(0x661B1D24)
-            setStroke(dp(1), 0x55FFFFFF)
-        }
         contentDescription = getString(R.string.camera_close)
         isClickable = true
         isFocusable = true

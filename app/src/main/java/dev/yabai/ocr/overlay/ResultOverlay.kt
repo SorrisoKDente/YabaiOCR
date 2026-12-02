@@ -1682,24 +1682,21 @@ class ResultOverlay(context: Context) : FrameLayout(context) {
     }
 
     /**
-     * The way out of the result: a cross in the middle of its circle.
+     * The way out of the result: a red cross, bare on the card.
      *
      * The cross used to be an [actionButton] whose padding was 10 dp on the left and 4 dp on the
      * other three sides — the glyph sat to the right of the middle — inside a 12 dp-cornered box
-     * that only looked round. Here the box is a square with padding zero, its radius is half its
-     * side (a circle at any density), and the label is centred by gravity with the font padding off,
-     * so the cross lands in the middle whatever font the phone has.
+     * that only looked round. A square with a half-side radius fixed the centring, but the circle
+     * still read as a ring the glyph could drift in, so there is no circle at all now: the label is
+     * centred by gravity with the font padding off, and the cross is the button.
      */
     private fun closeButton(): View =
-        textLabel("✕", 15f, context.getColor(R.color.text_primary)).apply {
+        textLabel("✕", 15f, context.getColor(R.color.warn)).apply {
             gravity = Gravity.CENTER
             includeFontPadding = false
             setPadding(0, 0, 0, 0)
             val side = dp(32)
             layoutParams = LinearLayout.LayoutParams(side, side)
-            setBackground(
-                roundedBackground(0x00000000, side / 2f, context.getColor(R.color.card_stroke)),
-            )
             contentDescription = context.getString(R.string.result_close)
             // The same tag `actionButton` puts on its buttons: the panel's actions, this one
             // included, are found by that tag in the layout tests.

@@ -160,10 +160,11 @@ class ActionButtonWiringTest {
 
     /**
      * The panel's «✕» paints no fill of its own, so it cannot inherit the accent's white: on the
-     * light panel that was a white cross on a white card.
+     * light panel that was a white cross on a white card. It is the red of every other destructive
+     * control now.
      */
     @Test
-    fun `the result panel's close cross is readable on the light panel`() {
+    fun `the result panel's close cross is red on the light panel`() {
         val theme = lightTheme()
         val panel = ResultOverlay(theme).apply {
             showResult(
@@ -179,7 +180,7 @@ class ActionButtonWiringTest {
 
         val cross = panel.texts().firstOrNull { it.text.toString() == "✕" }
         assertNotNull("the panel has no close cross: ${panel.texts().map { it.text }}", cross)
-        assertEquals(theme.getColor(R.color.text_primary), cross!!.currentTextColor)
+        assertEquals(theme.getColor(R.color.warn), cross!!.currentTextColor)
         assertNotEquals("the cross is white on the light panel", Color.WHITE, cross.currentTextColor)
     }
 
