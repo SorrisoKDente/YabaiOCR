@@ -1,5 +1,7 @@
 package dev.yabai.ocr.desktop
 
+import dev.yabai.ocr.core.dict.Particles
+import dev.yabai.ocr.core.dict.TokenMatch
 import java.io.File
 import java.net.URLEncoder
 import java.util.Properties
@@ -193,6 +195,26 @@ class DesktopSettings(
     var showFurigana: Boolean
         get() = props.getProperty("show_furigana", "true").toBoolean()
         set(value) { props.setProperty("show_furigana", value.toString()); save() }
+
+    /**
+     * Leave the particles — を, へ, に and the rest of the kana glue — out of the word lists
+     * (R80).
+     *
+     * Off by default, for the reason the phone gives: the panel is a reading aid, and the switch
+     * only decides what is listed, not what was read.
+     */
+    var hideParticles: Boolean
+        get() = props.getProperty("hide_particles", "false").toBoolean()
+        set(value) { props.setProperty("hide_particles", value.toString()); save() }
+
+    /**
+     * The words a list shows (R80): [matches] without the particles when [hideParticles] is on.
+     *
+     * The result panel, its word count, the hover card and the «＋ Anki» rows all read this, so
+     * the switch cannot half-apply.
+     */
+    fun panelWords(matches: List<TokenMatch>): List<TokenMatch> =
+        if (hideParticles) Particles.without(matches) else matches
 
     /**
      * Which monitor the full-screen capture and the hand-drawn crop use.

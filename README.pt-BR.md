@@ -35,6 +35,8 @@ desktop e no Android), então o app continua útil sem conexão.
 - **Dicionários offline** no formato do Yomitan (Jitendex, JMdict, KANJIDIC e outros), com busca por
   termo, leitura ou definição, filtro por dicionário e ordem de preferência.
 - **Furigana**: leitura impressa preservada, leitura gerada pelo dicionário, ou as duas.
+- **Partículas**: um interruptor nos ajustes deixa を, へ, に e as outras partículas fora da
+  lista de palavras, para que só as palavras da frase apareçam e sejam traduzidas.
 - **Card de kanji** com traços, leituras e compostos.
 - **Tradução offline** da frase reconhecida e botão para perguntar a uma IA externa.
 - **Cartões para o Anki**, dos dois apps: mande uma palavra ou a frase inteira pelo painel de

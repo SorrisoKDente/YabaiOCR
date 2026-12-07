@@ -567,6 +567,14 @@
                         android:text="@string/setting_furigana_readings"
                         android:textColor="@color/text_primary" />
 
+                    <CheckBox
+                        android:id="@+id/checkHideParticles"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:text="@string/setting_hide_particles"
+                        android:textColor="@color/text_primary" />
+
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

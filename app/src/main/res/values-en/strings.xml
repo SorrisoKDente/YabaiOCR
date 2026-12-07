@@ -70,6 +70,7 @@
     <string name="setting_show_image">Show captured image next to text</string>
     <string name="setting_furigana">Keep original printed furigana — 職員（しょくいん）</string>
     <string name="setting_furigana_readings">Write dictionary furigana in panel — 職員（しょくいん）さんに聞（き）いた</string>
+    <string name="setting_hide_particles">Do not translate particles — を, へ, に</string>
     <string name="setting_picker_reading">Kanji readings on page selection screen</string>
     <string name="picker_reading_off">Do not show</string>
     <string name="picker_reading_ruby">Ruby: reading drawn above each kanji</string>

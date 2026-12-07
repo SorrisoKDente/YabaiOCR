@@ -133,7 +133,7 @@ fun ResultWindow(
                 if (fullText.isNotBlank() && engine != null) {
                     val onlySet = if (selectedFilter.isBlank()) emptySet() else setOf(selectedFilter)
                     val found = engine.lookup(fullText, only = onlySet)
-                    matches = found
+                    matches = settings.panelWords(found)
                 } else {
                     matches = emptyList()
                 }
@@ -157,7 +157,7 @@ fun ResultWindow(
                     current.lookup(text, only = only)
                 }
             }
-            matches = state.matches
+            matches = settings.panelWords(state.matches)
             lookupError = state.error
         } else {
             matches = emptyList()

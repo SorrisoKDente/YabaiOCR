@@ -10682,6 +10682,53 @@ largura da janela daria —, ainda a 72 dp do topo e acima da metade da tela, lo
   barra de ~1400 px, «Cancelar» sob o círculo branco).
 
 
+### R80 — As partículas saem da lista de palavras quando o ajuste pede  `[x]` (07/12/2026)
+
+**Pedido.** «Adicionar em comportamento (ou dicionário se fizer mais sentido) um checkbox que se
+habilitado, permite desabilitar a tradução de partículas (を、へ、に, etc.). Essa função deve ser tanto
+para mobile, como para desktop.»
+
+**O que estava.** A lista de palavras do painel **é** a segmentação da frase: `LookupEngine.lookup`
+casa cada palavra com o dicionário e devolve um `TokenMatch` por palavra — e as partículas são
+verbetes de pleno direito (を, は, に, から, まで…), então apareciam entre 食べる e 寿司 com uma
+definição que explica um caso, não uma palavra. As mesmas palavras vão para o cartão de frase do
+Anki e, no desktop, para as linhas do resultado, para o cartão do hover e para o «＋ Anki» de cada
+palavra. Não havia ajuste nem regra: toda partícula era listada e «traduzida».
+
+**O que mudou.**
+
+- `Particles` (core): `isParticle` decide pelo **verbete** (`entry.term`) e não pela superfície, e o
+  conjunto é o das grafias kana que um dicionário traz como partícula — 荷 (lido に) e 歯 (lido は)
+  continuam sendo palavras, porque o verbete deles é o kanji. `でも`/`そして`, que só parecem
+  partículas, também ficam: têm sentido próprio.
+- O ajuste «Não traduzir as partículas — を、へ、に» (`hide_particles`, **desligado** por padrão)
+  fica em **Comportamento** nos dois lados: `checkHideParticles` na tela do celular (logo abaixo do
+  furigana) e o cartão «Comportamento do OCR e resultado» da aba Leitura no desktop, ao lado do
+  furigana.
+- A política vive num lugar por plataforma: `AppSettings.panelWords` e `DesktopSettings.panelWords`
+  devolvem os `matches` com ou sem as partículas, e é dessa lista que saem as linhas do painel, a
+  contagem de palavras, o cartão de frase do Anki e, no desktop, o cartão do hover (que não abre
+  sobre uma partícula, porque ele é a tradução da palavra sob o ponteiro). O texto reconhecido, a
+  tradução da frase e o furigana não mudam: o ajuste decide o que é **listado**, não o que foi lido.
+
+**Testes.** `ParticlesTest` (core): `the kana glue of a sentence is not listed as a word`
+(彼は毎日りんごを食べるに → 彼, 毎日, りんご, 食べる), `a word that is read like a particle stays in
+the list` (荷 lido に e 辛い lido からい) e `the compound particles go too and an unrelated word does
+not` (から, まで, だけ saem; でも e そして ficam). `HideParticlesTest` (app, Robolectric): desligado a
+lista mantém を, ligado só ficam as palavras, e `checkHideParticles` grava a escolha no
+`SharedPreferences`. `ParticleSettingsTest` (desktop): o padrão é desligado, `hide_particles` faz
+round-trip no arquivo, a lista perde as partículas e o nome do ajuste existe em pt-BR e en.
+
+**Mutação.** Trocar `match.entry.term` por `match.surface` em `Particles.isParticle` derruba
+`a word that is read like a particle stays in the list` (荷 lido に voltaria a sumir); fazer
+`panelWords` devolver `matches` sem filtro derruba o teste do app, e `panelWords` idem no desktop.
+
+- **Limite.** O conjunto é o das grafias kana: um dicionário que traga uma delas como verbete kanji a
+  mantém na lista, de propósito — palavra escondida é pior que partícula mostrada. Nada foi visto em
+  tela nos dois apps: os testes provam a regra e a fiação, não o pixel do checkbox nem a lista
+  desenhada.
+
+
 ---
 
 ## 28. Integração com o Anki — plano  (27/11/2026)

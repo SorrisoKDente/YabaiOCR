@@ -885,6 +885,13 @@ class MainActivity : AppCompatActivity() {
         }
         furiganaReadings.setOnCheckedChangeListener { _, checked -> settings.showFurigana = checked }
 
+        // R80: a particle is grammar, not vocabulary. The switch changes only the panel's word
+        // list; the recognised text, its translation and the furigana stay as they are.
+        val hideParticles = findViewById<CheckBox>(R.id.checkHideParticles).apply {
+            isChecked = settings.hideParticles
+        }
+        hideParticles.setOnCheckedChangeListener { _, checked -> settings.hideParticles = checked }
+
         // The same readings, but drawn on the page in the picker, before anything is tapped. Both
         // ways are offered because they trade differently: ruby keeps the drawing visible and is as
         // small as printed ruby, the strip is readable and covers part of the page.

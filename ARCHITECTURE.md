@@ -146,6 +146,7 @@ ONNX é `compileOnly` no core: quem consome (`:desktop`, `:app`) traz o runtime.
 | `DictionaryData.kt` | estruturas serializadas do dicionário compilado |
 | `DictionaryQuery.kt` | normalização da consulta (`stripReadings` etc.) |
 | `Deinflector.kt` | deinflexão japonesa (verbos/adjetivos) para alcançar a forma de dicionário |
+| `Particles.kt` | as partículas (を, へ, に, …) fora da lista de palavras quando o ajuste pede (R80): decide pelo **verbete** do dicionário, nunca pela superfície, porque 荷 (lido に) e 歯 (lido は) são palavras |
 | `LookupEngine.kt` | busca por termo/leitura, ranking, `TokenMatch` com motivos de flexão; segue o redirecionamento de forma antiga no mesmo dicionário (R46e) |
 | `Furigana.kt` | leitura gerada pelo dicionário, alinhada ao texto reconhecido |
 | `GlossaryRenderer.kt` | formatação do glossário (tags, listas, exemplos) e o alvo do link quando a entrada só aponta para outra (R46e) |

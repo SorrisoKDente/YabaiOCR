@@ -980,7 +980,11 @@ private fun HoverTooltipOverlay(
     hoverState: HoverStateHolder,
     hoverOcrManager: HoverOcrManager
 ) {
-    val hMatches = hoverState.matches
+    // R80: a particle has nothing to translate, so with the switch on the card does not open
+    // over one. Read per word, like [showAnki] below, so turning it on needs no restart.
+    val hMatches = remember(hoverState.matches, hoverState.point) {
+        DesktopSettings().panelWords(hoverState.matches)
+    }
     val hPoint = hoverState.point
     val hMissing = hoverState.missingEntryIn
     // «Empty» is not the same as «nothing to show»: the card is also the place where the chosen

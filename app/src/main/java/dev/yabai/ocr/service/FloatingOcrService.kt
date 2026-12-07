@@ -1403,7 +1403,9 @@ class FloatingOcrService : Service(), OverlayController.Callbacks {
                     settings.dictionaryFilter = ""
                 }
                 val only = filter?.let { setOf(it) }.orEmpty()
-                val matches = engine.lookup(text, only = only)
+                // R80: the switch only decides which words are listed; the lookup itself is the
+                // same, so the sentence card, the count and the rows all come from this list.
+                val matches = settings.panelWords(engine.lookup(text, only = only))
                 ResultOverlay.WordsState.Done(
                     matches = matches,
                     kanji = engine.kanjiBreakdown(text, only = only),

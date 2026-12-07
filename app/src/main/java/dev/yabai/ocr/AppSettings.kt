@@ -6,6 +6,8 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.edit
 import dev.yabai.ocr.ai.AskAi
 import dev.yabai.ocr.core.dict.DictionaryQuery
+import dev.yabai.ocr.core.dict.Particles
+import dev.yabai.ocr.core.dict.TokenMatch
 import dev.yabai.ocr.overlay.PickerReadingMode
 
 enum class EngineChoice { AUTO, LENS, PP_OCR, MLKIT }
@@ -209,6 +211,27 @@ class AppSettings(context: Context) {
     var showFurigana: Boolean
         get() = prefs.getBoolean(KEY_SHOW_FURIGANA, true)
         set(value) = prefs.edit { putBoolean(KEY_SHOW_FURIGANA, value) }
+
+    /**
+     * Leave the particles — を, へ, に and the rest of the kana glue — out of the panel's word
+     * list (R80).
+     *
+     * Off by default: what the dictionary says about every word of the sentence is the reading
+     * aid the panel is for. The recognised text, its translation and the furigana are not
+     * touched — the switch changes what is listed, not what was read.
+     */
+    var hideParticles: Boolean
+        get() = prefs.getBoolean(KEY_HIDE_PARTICLES, false)
+        set(value) = prefs.edit { putBoolean(KEY_HIDE_PARTICLES, value) }
+
+    /**
+     * The words the panel lists (R80): [matches] minus the particles when [hideParticles] is on.
+     *
+     * One place decides, so the rows, the word count and the sentence card for Anki — built
+     * from that list — cannot disagree about what the sentence is made of.
+     */
+    fun panelWords(matches: List<TokenMatch>): List<TokenMatch> =
+        if (hideParticles) Particles.without(matches) else matches
 
     /**
      * How the readings of the recognised kanji are shown **on the page**, in the picker, before
@@ -461,6 +484,7 @@ class AppSettings(context: Context) {
         private const val KEY_TRANSLATE = "translate_sentence"
         private const val KEY_FURIGANA = "furigana_parentheses"
         private const val KEY_SHOW_FURIGANA = "show_furigana"
+        private const val KEY_HIDE_PARTICLES = "hide_particles"
         private const val KEY_PICKER_READING = "picker_reading"
         private const val KEY_TRANSLATE_TARGET = "translate_target"
         private const val KEY_SHOW_IMAGE = "show_image"
