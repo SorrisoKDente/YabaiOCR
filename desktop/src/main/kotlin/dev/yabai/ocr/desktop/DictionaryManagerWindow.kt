@@ -116,7 +116,10 @@ fun DictionaryManagerContent(
 @Composable
 private fun SearchTab(initialQuery: String, refreshKey: Int) {
     var query by remember { mutableStateOf(initialQuery) }
-    var results by remember { mutableStateOf<List<TokenMatch>>(emptyList()) }
+    var found by remember { mutableStateOf<List<TokenMatch>>(emptyList()) }
+    val results = remember(found, DesktopSettings.revision) {
+        DesktopSettings().dictionaryWords(found)
+    }
     var selectedFilter by remember { mutableStateOf("") }
     val settings = remember { DesktopSettings() }
     var translationMode by remember { mutableStateOf(settings.searchByTranslation) }
@@ -152,7 +155,7 @@ private fun SearchTab(initialQuery: String, refreshKey: Int) {
         val current = engine
         if (current != null && query.isNotBlank()) {
             val onlySet = if (selectedFilter.isBlank()) emptySet() else setOf(selectedFilter)
-            results = withContext(Dispatchers.Default) {
+            found = withContext(Dispatchers.Default) {
                 if (translationMode) {
                     status = DesktopStrings.dictIndexPreparing
                     val found = current.searchTranslation(query, only = onlySet) { progress ->
@@ -168,7 +171,7 @@ private fun SearchTab(initialQuery: String, refreshKey: Int) {
                 }
             }
         } else {
-            results = emptyList()
+            found = emptyList()
             status = ""
         }
     }

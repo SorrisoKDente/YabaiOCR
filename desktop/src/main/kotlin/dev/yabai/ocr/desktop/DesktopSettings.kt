@@ -1,5 +1,8 @@
 package dev.yabai.ocr.desktop
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import dev.yabai.ocr.core.dict.Particles
 import dev.yabai.ocr.core.dict.TokenMatch
 import java.io.File
@@ -46,6 +49,16 @@ class DesktopSettings(
         }
     }
 
+    companion object {
+        /**
+         * Counts the settings changes, so a window that is already open follows a switch turned on
+         * in the settings (R81). A window reads the file once, at creation; Compose reads this
+         * value and [save] bumps it, which re-derives the list the window shows.
+         */
+        var revision by mutableStateOf(0)
+            private set
+    }
+
     private fun save() {
         runCatching {
             file.parentFile?.mkdirs()
@@ -56,6 +69,7 @@ class DesktopSettings(
                 tempFile.renameTo(file)
             }
         }
+        revision++
     }
 
     // 1. Atalho Global (Desktop)
@@ -215,6 +229,23 @@ class DesktopSettings(
      */
     fun panelWords(matches: List<TokenMatch>): List<TokenMatch> =
         if (hideParticles) Particles.without(matches) else matches
+
+    /**
+     * Leave the particles out of a query typed in the dictionary (R81).
+     *
+     * Off by default and separate from [hideParticles], for the reason the phone gives: a query asks
+     * for one word on purpose, and whoever types を usually wants the answer.
+     */
+    var hideParticlesInDictionary: Boolean
+        get() = props.getProperty("hide_particles_in_dictionary", "false").toBoolean()
+        set(value) { props.setProperty("hide_particles_in_dictionary", value.toString()); save() }
+
+    /**
+     * The answers a typed query shows (R81): [matches] minus the particles when
+     * [hideParticlesInDictionary] is on. The quick search and the Dictionary tab both read this.
+     */
+    fun dictionaryWords(matches: List<TokenMatch>): List<TokenMatch> =
+        if (hideParticlesInDictionary) Particles.without(matches) else matches
 
     /**
      * Which monitor the full-screen capture and the hand-drawn crop use.

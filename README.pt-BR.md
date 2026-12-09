@@ -36,7 +36,8 @@ desktop e no Android), então o app continua útil sem conexão.
   termo, leitura ou definição, filtro por dicionário e ordem de preferência.
 - **Furigana**: leitura impressa preservada, leitura gerada pelo dicionário, ou as duas.
 - **Partículas**: um interruptor nos ajustes deixa を, へ, に e as outras partículas fora da
-  lista de palavras, para que só as palavras da frase apareçam e sejam traduzidas.
+  lista de palavras, para que só as palavras da frase apareçam e sejam traduzidas. Um segundo
+  interruptor faz o mesmo com a consulta digitada no dicionário.
 - **Card de kanji** com traços, leituras e compostos.
 - **Tradução offline** da frase reconhecida e botão para perguntar a uma IA externa.
 - **Cartões para o Anki**, dos dois apps: mande uma palavra ou a frase inteira pelo painel de

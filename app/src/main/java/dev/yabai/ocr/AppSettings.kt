@@ -234,6 +234,24 @@ class AppSettings(context: Context) {
         if (hideParticles) Particles.without(matches) else matches
 
     /**
+     * Leave the particles out of a query typed in the dictionary (R81).
+     *
+     * Off by default and separate from [hideParticles]: a capture lists the words of a sentence,
+     * where a particle is noise, while a query asks for one word on purpose — whoever types を
+     * usually wants it, unless they say otherwise here.
+     */
+    var hideParticlesInDictionary: Boolean
+        get() = prefs.getBoolean(KEY_HIDE_PARTICLES_IN_DICTIONARY, false)
+        set(value) = prefs.edit { putBoolean(KEY_HIDE_PARTICLES_IN_DICTIONARY, value) }
+
+    /**
+     * The answers a typed query shows (R81): [matches] minus the particles when
+     * [hideParticlesInDictionary] is on.
+     */
+    fun dictionaryWords(matches: List<TokenMatch>): List<TokenMatch> =
+        if (hideParticlesInDictionary) Particles.without(matches) else matches
+
+    /**
      * How the readings of the recognised kanji are shown **on the page**, in the picker, before
      * anything is tapped: as ruby beside each kanji, as a readable strip beside each balloon, or
      * not at all.
@@ -485,6 +503,7 @@ class AppSettings(context: Context) {
         private const val KEY_FURIGANA = "furigana_parentheses"
         private const val KEY_SHOW_FURIGANA = "show_furigana"
         private const val KEY_HIDE_PARTICLES = "hide_particles"
+        private const val KEY_HIDE_PARTICLES_IN_DICTIONARY = "hide_particles_in_dictionary"
         private const val KEY_PICKER_READING = "picker_reading"
         private const val KEY_TRANSLATE_TARGET = "translate_target"
         private const val KEY_SHOW_IMAGE = "show_image"

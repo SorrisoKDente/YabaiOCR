@@ -892,6 +892,15 @@ class MainActivity : AppCompatActivity() {
         }
         hideParticles.setOnCheckedChangeListener { _, checked -> settings.hideParticles = checked }
 
+        // R81: the dictionary has its own switch. A capture reads a sentence, where a particle is
+        // noise; a query is typed on purpose, so whether «を» answers is the user's choice.
+        val hideParticlesInDictionary = findViewById<CheckBox>(R.id.checkHideParticlesInDictionary).apply {
+            isChecked = settings.hideParticlesInDictionary
+        }
+        hideParticlesInDictionary.setOnCheckedChangeListener { _, checked ->
+            settings.hideParticlesInDictionary = checked
+        }
+
         // The same readings, but drawn on the page in the picker, before anything is tapped. Both
         // ways are offered because they trade differently: ruby keeps the drawing visible and is as
         // small as printed ruby, the strip is readable and covers part of the page.

@@ -58,7 +58,10 @@ fun QuickDictWindow(activation: Int = 0, onClose: () -> Unit) {
     }
 
     var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<TokenMatch>>(emptyList()) }
+    var found by remember { mutableStateOf<List<TokenMatch>>(emptyList()) }
+    val results = remember(found, DesktopSettings.revision) {
+        DesktopSettings().dictionaryWords(found)
+    }
     var selectedFilter by remember { mutableStateOf(settings.dictionaryFilter) }
     // Word (headword/reading) or translation (definition) search; see DesktopSettings.searchByTranslation.
     var translationMode by remember { mutableStateOf(settings.searchByTranslation) }
@@ -115,10 +118,10 @@ fun QuickDictWindow(activation: Int = 0, onClose: () -> Unit) {
                     }
                 }
             }
-            results = state.matches
+            found = state.matches
             lookupError = state.error
         } else {
-            results = emptyList()
+            found = emptyList()
             status = ""
             lookupError = null
         }

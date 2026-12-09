@@ -1243,6 +1243,7 @@ private fun ReadingTab(
     var furiganaInParentheses by remember { mutableStateOf(settings.furiganaInParentheses) }
     var showFurigana by remember { mutableStateOf(settings.showFurigana) }
     var hideParticles by remember { mutableStateOf(settings.hideParticles) }
+    var hideParticlesInDictionary by remember { mutableStateOf(settings.hideParticlesInDictionary) }
     var pickerReading by remember { mutableStateOf(settings.pickerReading) }
     var translateSentence by remember { mutableStateOf(settings.translateSentence) }
     var translateTarget by remember { mutableStateOf(settings.translateTarget) }
@@ -1600,6 +1601,16 @@ private fun ReadingTab(
                     onCheckedChange = {
                         hideParticles = it
                         settings.hideParticles = it
+                    }
+                )
+
+                SettingCheckboxItem(
+                    checked = hideParticlesInDictionary,
+                    title = DesktopStrings.hideParticlesInDictionary,
+                    description = DesktopStrings.hideParticlesInDictionaryDesc,
+                    onCheckedChange = {
+                        hideParticlesInDictionary = it
+                        settings.hideParticlesInDictionary = it
                     }
                 )
 

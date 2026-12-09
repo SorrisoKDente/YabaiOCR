@@ -54,7 +54,12 @@ fun ResultWindow(
     var elapsedMs by remember { mutableStateOf(0L) }
     // The engine that actually answered, not a fixed label: with «Automático» the fallback decides.
     var engineUsed by remember { mutableStateOf<DesktopEngineChoice?>(null) }
-    var matches by remember { mutableStateOf<List<TokenMatch>>(emptyList()) }
+    var found by remember { mutableStateOf<List<TokenMatch>>(emptyList()) }
+    // Derived, not stored, so a switch turned on after the window opened reaches the list: the
+    // instance above is as old as the window, this one reads what the settings saved (R81).
+    val matches = remember(found, DesktopSettings.revision) {
+        DesktopSettings().panelWords(found)
+    }
     var lookupError by remember { mutableStateOf<String?>(null) }
     var selectedFilter by remember { mutableStateOf(settings.dictionaryFilter) }
     var showImageToggle by remember { mutableStateOf(settings.showImage) }
@@ -132,10 +137,9 @@ fun ResultWindow(
 
                 if (fullText.isNotBlank() && engine != null) {
                     val onlySet = if (selectedFilter.isBlank()) emptySet() else setOf(selectedFilter)
-                    val found = engine.lookup(fullText, only = onlySet)
-                    matches = settings.panelWords(found)
+                    found = engine.lookup(fullText, only = onlySet)
                 } else {
-                    matches = emptyList()
+                    found = emptyList()
                 }
             } catch (e: Exception) {
                 errorMessage = e.message ?: DesktopStrings.ocrFailedGeneric
@@ -157,10 +161,10 @@ fun ResultWindow(
                     current.lookup(text, only = only)
                 }
             }
-            matches = settings.panelWords(state.matches)
+            found = state.matches
             lookupError = state.error
         } else {
-            matches = emptyList()
+            found = emptyList()
             lookupError = null
         }
     }

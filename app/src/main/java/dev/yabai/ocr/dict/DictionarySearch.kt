@@ -53,7 +53,7 @@ suspend fun searchWords(context: Context, query: String): ResultOverlay.WordsSta
             // A meaning query is Latin text and cannot be a kanji or a reading, so the kanji block
             // and the headword suggestions would be noise (R35f).
             ResultOverlay.WordsState.Done(
-                matches = engine.searchTranslation(text, only = only),
+                matches = settings.dictionaryWords(engine.searchTranslation(text, only = only)),
                 kanji = emptyList(),
                 dictionaryCount = titles.size,
                 titles = titles,
@@ -64,7 +64,7 @@ suspend fun searchWords(context: Context, query: String): ResultOverlay.WordsSta
             )
         } else {
             ResultOverlay.WordsState.Done(
-                matches = engine.search(text, only = only),
+                matches = settings.dictionaryWords(engine.search(text, only = only)),
                 kanji = engine.kanjiBreakdown(text, only = only),
                 dictionaryCount = titles.size,
                 titles = titles,

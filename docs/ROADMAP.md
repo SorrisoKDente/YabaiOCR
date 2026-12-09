@@ -10729,6 +10729,61 @@ round-trip no arquivo, a lista perde as partículas e o nome do ajuste existe em
   desenhada.
 
 
+### R81 — A janela de resultado segue o ajuste na hora, e o dicionário ganha o seu botão  `[x]` (09/12/2026)
+
+**Pedido.** «O filtro de partículas está provado na regra e na política, mas não na fiação: adicione
+um teste que prenda o painel do celular e o resultado do desktop aplicando o filtro quando o ajuste
+está ligado. No desktop, se a janela de resultado já está aberta e eu ligo o "Não traduzir as
+partículas" nos Ajustes, a lista só muda quando o texto reconhecido muda. Faça a janela reaplicar
+'panelWords' quando o ajuste mudar, com teste. Adicione também mais uma checkbox com a mesma função
+de ignorar partículas, mas esse vai ser especificamente para a função do dicionário.»
+
+**O que estava.** A política do R80 estava certa e a fiação, errada em dois pontos. (1) Ninguém
+prendia o **uso** dela: mudar `panelWords` para devolver tudo derrubava um teste em cada app, mas
+apagar a chamada em `FloatingOcrService` ou em `ResultWindow` não derrubava nada. (2) A janela de
+resultado guardava a lista **já filtrada**, montada com a cópia do `settings.properties` que ela leu
+ao abrir; `save()` grava o arquivo, mas a instância da janela continua com as propriedades antigas e
+nenhuma tecla do `LaunchedEffect` mudava com o checkbox — então só uma nova leitura mudava a lista.
+
+**O que mudou.**
+
+- `DesktopSettings.save()` incrementa `DesktopSettings.revision`, uma `mutableStateOf` que o Compose
+  observa: qualquer escrita nos ajustes acorda as janelas abertas, sem um canal por checkbox.
+- A janela de resultado guarda os `found` crus e **deriva** `matches` com
+  `remember(found, DesktopSettings.revision) { DesktopSettings().panelWords(found) }` — instância
+  nova, porque a da janela é tão velha quanto a janela. O cartão de frase do Anki, as linhas e a
+  contagem saem dessa mesma lista derivada.
+- A busca rápida e a aba Dicionários (desktop) e a resposta digitada do celular (`DictionarySearch`,
+  os três caminhos: serviço, `LookupActivity` e `LookupOverlayService`) passaram pelo mesmo tratamento
+  com o ajuste novo.
+- Ajuste novo «Não traduzir as partículas no dicionário» (`hide_particles_in_dictionary`, **desligado**
+  por padrão) e a política dele, `dictionaryWords`, em `AppSettings` e `DesktopSettings`. Ele é
+  separado do `hide_particles` porque a pergunta é outra: numa captura a partícula é ruído entre as
+  palavras; numa consulta digitada, quem digita を normalmente quer o verbete. As sugestões de
+  digitação (`suggest`) não são filtradas — são atalho de teclado, não tradução.
+- No desktop o botão fica logo abaixo do outro, no cartão «Comportamento do OCR e resultado»; no
+  celular, logo abaixo do `checkHideParticles`, em **Comportamento**.
+
+**Testes.** `ParticleWiringTest` (app, novo): o painel do celular lê a lista por
+`settings.panelWords(engine.lookup(…))` e as duas respostas digitadas por `settings.dictionaryWords(…)`
+(lido do fonte, como `CameraCaptureTest` já faz para a câmera); o ajuste do dicionário começa
+desligado, tira を de uma resposta digitada, não mexe no `hideParticles` e é gravado por
+`checkHideParticlesInDictionary`. `ParticleSettingsTest` (+4): o ajuste do dicionário faz round-trip no
+arquivo, `revision` sobe quando um ajuste é gravado enquanto a cópia antiga continua com o valor velho
+(é essa diferença que a janela usa), `ResultWindow` deriva a lista de `remember(found,
+DesktopSettings.revision)` com instância nova, e as duas buscas digitadas do desktop respondem por
+`dictionaryWords`; os nomes do ajuste novo existem e diferem em pt-BR e en.
+
+**Mutação.** Apagar `revision++` de `save()` derruba `turning a switch on reaches a window that is
+already open`; devolver `matches = found` na janela de resultado derruba `the result window derives its
+list from the switch and the revision`; trocar `settings.dictionaryWords(engine.search(…))` por
+`engine.search(…)` em `DictionarySearch` derruba a fiação do celular; tirar `settings.panelWords(…)` do
+serviço derruba `the panel of the phone lists the words through panelWords`.
+
+- **Limite.** A recomposição do Compose não é exercitada por teste: prova-se o contador que a dispara e
+  a chave que a janela usa, não o pixel redesenhado. Nada foi visto em tela nos dois apps.
+
+
 ---
 
 ## 28. Integração com o Anki — plano  (27/11/2026)
