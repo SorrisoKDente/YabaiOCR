@@ -27,13 +27,13 @@ class DesktopAppUpdateCheckerTest {
 
     @Test
     fun `a blank resource and environment fall back to the constant`() {
-        assertEquals("1.3.1", DesktopAppUpdateChecker.resolveVersion("", "  "))
+        assertEquals("1.3.2", DesktopAppUpdateChecker.resolveVersion("", "  "))
     }
 
     @Test
     fun testCurrentVersion() {
         // The test build passes no -PyabaiVersion, so the generated resource stamps the default;
         // a release build stamps the tag instead of the hardcoded constant it used to report.
-        assertEquals("1.3.1", DesktopAppUpdateChecker.getCurrentVersion())
+        assertEquals("1.3.2", DesktopAppUpdateChecker.getCurrentVersion())
     }
 }
